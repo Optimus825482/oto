@@ -4,22 +4,15 @@ import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { getSystemSettings } from "@/lib/settings";
-import { processEscrowPayment } from "@/lib/adapters/payment";
-import { generateCargoLabel } from "@/lib/adapters/cargo";
-import { sendNotification } from "@/lib/adapters/notifications";
+import { getPaymentProvider } from "@/lib/adapters/payment";
+import { normalizeTrPhone } from "@/lib/adapters/sms";
+import { findStockByCodes } from "@/lib/stock";
+import type { CheckoutDetails } from "@/lib/checkout";
 
 const payOfferSchema = z.object({
-  cardHolderName: z
-    .string()
-    .trim()
-    .min(2, "Kart üzerindeki ad soyad alanı zorunludur."),
-  cardNumber: z
-    .string()
-    .trim()
-    .refine(
-      (val) => val.replace(/\D/g, "").length >= 12,
-      "Geçerli bir kart numarası giriniz."
-    ),
+  fullName: z.string().trim().min(2, "Ad soyad alanı zorunludur."),
+  email: z.string().trim().email("Geçerli bir e-posta adresi giriniz."),
+  city: z.string().trim().min(2, "Şehir alanı zorunludur."),
   deliveryAddress: z
     .string()
     .trim()
@@ -30,163 +23,100 @@ const payOfferSchema = z.object({
   vinProgrammingRequested: z.boolean().optional().default(false),
 });
 
-export async function POST(
-  req: Request,
-  context: { params: Promise<{ token: string }> }
-) {
+const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
+
+/** Ödemeyi başlatır; sipariş ancak /api/payments/callback doğrulamasından sonra oluşur. */
+export async function POST(req: Request, context: { params: Promise<{ token: string }> }) {
   const { token } = await context.params;
-  if (!token || !token.trim()) {
-    return NextResponse.json(
-      { error: "Teklif anahtarı geçersiz." },
-      { status: 400 }
-    );
-  }
+  if (!token?.trim()) return fail("Teklif anahtarı geçersiz.", 400);
 
-  let body: unknown;
-  try {
-    body = await req.json();
-  } catch {
-    return NextResponse.json(
-      { error: "Geçersiz istek gövdesi." },
-      { status: 400 }
-    );
-  }
-
-  const parsed = payOfferSchema.safeParse(body);
+  const parsed = payOfferSchema.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
-    return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Ödeme bilgileri geçersiz." },
-      { status: 400 }
-    );
+    return fail(parsed.error.issues[0]?.message || "Ödeme bilgileri geçersiz.", 400);
   }
 
   const inquiry = await prisma.inquiry.findUnique({
     where: { paymentToken: token.trim() },
     include: { order: true },
   });
-
-  if (!inquiry) {
-    return NextResponse.json(
-      { error: "Teklif bulunamadı veya süresi dolmuş." },
-      { status: 404 }
-    );
+  if (!inquiry) return fail("Teklif bulunamadı veya süresi dolmuş.", 404);
+  if (inquiry.order) return fail("Bu teklif için ödeme zaten alınmıştır.", 409);
+  if (inquiry.customerOfferPrice == null) {
+    return fail("Bu talep için onaylanmış bir müşteri teklifi bulunmuyor.", 400);
   }
 
-  if (inquiry.order) {
-    return NextResponse.json(
-      { error: "Bu teklif için ödeme zaten alınmıştır." },
-      { status: 409 }
-    );
-  }
-
-  if (!inquiry.selectedOfferId || inquiry.customerOfferPrice == null) {
-    return NextResponse.json(
-      { error: "Bu talep için onaylanmış bir müşteri teklifi bulunmuyor." },
-      { status: 400 }
-    );
-  }
-
-  const acceptedOffer = await prisma.supplierOffer.findUnique({
-    where: { id: inquiry.selectedOfferId },
-  });
-
-  if (!acceptedOffer) {
-    return NextResponse.json(
-      { error: "Seçili tedarikçi teklifi bulunamadı." },
-      { status: 400 }
-    );
+  let supplierId: string | null = null;
+  let purchasePrice = 0;
+  if (inquiry.selectedOfferId) {
+    const offer = await prisma.supplierOffer.findUnique({
+      where: { id: inquiry.selectedOfferId },
+    });
+    if (!offer) return fail("Seçili tedarikçi teklifi bulunamadı.", 400);
+    supplierId = offer.supplierId;
+    purchasePrice = offer.purchasePrice;
+  } else {
+    const code = inquiry.normalizedPartCode ?? "";
+    if (!(await findStockByCodes([code])).has(code)) {
+      return fail("Bu parça şu an stokta görünmüyor. Lütfen bizi arayın.", 409);
+    }
   }
 
   const settings = await getSystemSettings();
-  const basePrice = inquiry.customerOfferPrice;
-  const vinProgrammingRequested =
-    settings.enableVinProgramming && parsed.data.vinProgrammingRequested;
-  const coreExchangeRequested =
-    settings.enableCoreExchange && parsed.data.coreExchangeRequested;
-  const vinFee = vinProgrammingRequested ? settings.vinProgrammingFee : 0;
-  const coreDiscount = coreExchangeRequested ? settings.coreDepositAmount : 0;
-  const finalCustomerPrice = Math.max(500, basePrice + vinFee - coreDiscount);
+  const vin = settings.enableVinProgramming && parsed.data.vinProgrammingRequested;
+  const core = settings.enableCoreExchange && parsed.data.coreExchangeRequested;
+  const vinFee = vin ? settings.vinProgrammingFee : 0;
+  const coreDiscount = core ? settings.coreDepositAmount : 0;
+  const amount =
+    Math.round(Math.max(500, inquiry.customerOfferPrice + vinFee - coreDiscount) * 100) / 100;
 
-  const orderNo = `SIP-${crypto.randomInt(100000, 999999)}`;
-  const cleanCard = parsed.data.cardNumber.replace(/\D/g, "");
-  const cardLast4 = cleanCard.slice(-4);
+  const details: CheckoutDetails = {
+    supplierId,
+    purchasePrice,
+    deliveryAddress: parsed.data.deliveryAddress,
+    invoiceType: parsed.data.invoiceType,
+    taxInfo: parsed.data.taxInfo,
+    coreExchangeRequested: core,
+    coreDepositAmount: coreDiscount,
+    vinProgrammingRequested: vin,
+    vinProgrammingFee: vinFee,
+  };
 
-  const payment = await processEscrowPayment({
-    orderNo,
-    amount: finalCustomerPrice,
-    cardHolderName: parsed.data.cardHolderName,
-    cardLast4,
-  });
-
-  if (!payment.success) {
-    return NextResponse.json(
-      { error: "Güvence hesabı ödemesi onaylanamadı." },
-      { status: 402 }
-    );
-  }
-
-  const inboundCargo = generateCargoLabel("INBOUND_TO_HUB", orderNo);
-  const shippingCost = 350;
-  const netProfit =
-    finalCustomerPrice - acceptedOffer.purchasePrice - shippingCost;
-
-  const order = await prisma.$transaction(async (tx) => {
-    const createdOrder = await tx.order.create({
-      data: {
-        orderNo,
-        inquiryId: inquiry.id,
-        supplierId: acceptedOffer.supplierId,
-        customerPrice: finalCustomerPrice,
-        purchasePrice: acceptedOffer.purchasePrice,
-        shippingCost,
-        netProfit,
-        paymentStatus: payment.escrowStatus,
-        paymentRef: payment.paymentRef,
-        inboundCargoCode: inboundCargo.cargoCode,
-        inboundTrackingNo: inboundCargo.trackingNo,
-        deliveryAddress: parsed.data.deliveryAddress,
-        invoiceType: parsed.data.invoiceType,
-        taxInfoJson: parsed.data.taxInfo
-          ? (parsed.data.taxInfo as Prisma.InputJsonValue)
-          : undefined,
-        coreExchangeRequested,
-        coreDepositAmount: coreDiscount,
-        vinProgrammingRequested,
-        vinProgrammingFee: vinFee,
-        status: "PAID",
-      },
-    });
-
-    await tx.inquiry.update({
-      where: { id: inquiry.id },
-      data: { status: "PAID" },
-    });
-
-    return createdOrder;
-  });
+  const provider = getPaymentProvider();
+  const paymentId = `PAY-${crypto.randomBytes(8).toString("hex")}`;
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+  const phone = normalizeTrPhone(inquiry.customerPhone);
 
   try {
-    await sendNotification({
-      channel: "SMS",
-      recipient: inquiry.customerPhone,
-      template: "PAYMENT_CONFIRMED",
-      message: `Sayın Müşterimiz, ${order.orderNo} numaralı siparişiniz için güvence ödemeniz alınmıştır. Parça test laboratuvarımıza sevk edilmek üzeredir.`,
-      relatedInquiryId: inquiry.id,
-    });
-  } catch (err) {
-    console.error("Payment notification log failed:", err);
-  }
-
-  return NextResponse.json(
-    {
-      order: {
-        orderNo: order.orderNo,
-        status: order.status,
-        paymentStatus: order.paymentStatus,
-        paymentRef: order.paymentRef,
-        customerPrice: order.customerPrice,
+    const session = await provider.initialize({
+      paymentId,
+      inquiryCode: inquiry.code,
+      itemName: inquiry.partCode || inquiry.code,
+      amount,
+      buyer: {
+        fullName: parsed.data.fullName,
+        email: parsed.data.email,
+        phone: phone ? `+90${phone}` : inquiry.customerPhone,
+        address: parsed.data.deliveryAddress,
+        city: parsed.data.city,
+        ip: req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "127.0.0.1",
       },
-    },
-    { status: 201 }
-  );
+      callbackUrl: `${appUrl}/api/payments/callback`,
+    });
+
+    await prisma.payment.create({
+      data: {
+        id: paymentId,
+        token: session.token,
+        inquiryId: inquiry.id,
+        amount,
+        provider: provider.name,
+        detailsJson: details as unknown as Prisma.InputJsonValue,
+      },
+    });
+
+    return NextResponse.json({ paymentUrl: session.paymentUrl }, { status: 201 });
+  } catch (err) {
+    console.error("Checkout initialize failed:", err);
+    return fail("Ödeme sayfası açılamadı. Lütfen tekrar deneyin.", 502);
+  }
 }

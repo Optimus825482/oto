@@ -36,7 +36,9 @@ services:
       - NETGSM_USERCODE=${NETGSM_USERCODE:-}
       - NETGSM_PASSWORD=${NETGSM_PASSWORD:-}
       - NETGSM_HEADER=${NETGSM_HEADER:-}
-      - PAYMENT_PROVIDER=${PAYMENT_PROVIDER:-sandbox}
+      - IYZICO_API_KEY=${IYZICO_API_KEY:-}
+      - IYZICO_SECRET_KEY=${IYZICO_SECRET_KEY:-}
+      - IYZICO_BASE_URL=${IYZICO_BASE_URL:-https://sandbox-api.iyzipay.com}
       - CARGO_PROVIDER=${CARGO_PROVIDER:-sandbox}
       - EINVOICE_PROVIDER=${EINVOICE_PROVIDER:-sandbox}
     healthcheck:

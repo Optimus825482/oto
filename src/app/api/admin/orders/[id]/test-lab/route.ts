@@ -98,24 +98,27 @@ export async function POST(
   let autoLearnedPart = false;
 
   if (isPass) {
-    await prisma.supplierLedgerEntry.create({
-      data: {
-        supplierId: order.supplierId,
-        orderId: order.id,
-        type: "CREDIT_EARNED",
-        amount: order.purchasePrice,
-        description: `${order.orderNo} Test Onaylı Hakediş`,
-        status: "PENDING",
-      },
-    });
+    // Kendi stoğumuzdan satışta tedarikçi hakedişi yoktur.
+    if (order.supplierId) {
+      await prisma.supplierLedgerEntry.create({
+        data: {
+          supplierId: order.supplierId,
+          orderId: order.id,
+          type: "CREDIT_EARNED",
+          amount: order.purchasePrice,
+          description: `${order.orderNo} Test Onaylı Hakediş`,
+          status: "PENDING",
+        },
+      });
 
-    await prisma.supplierProfile.update({
-      where: { id: order.supplierId },
-      data: {
-        balance: { increment: order.purchasePrice },
-        totalDelivered: { increment: 1 },
-      },
-    });
+      await prisma.supplierProfile.update({
+        where: { id: order.supplierId },
+        data: {
+          balance: { increment: order.purchasePrice },
+          totalDelivered: { increment: 1 },
+        },
+      });
+    }
 
     if (order.inquiry?.partCode) {
       const normalizedCode = normalizePartCode(order.inquiry.partCode);
@@ -146,7 +149,7 @@ export async function POST(
         }
       }
     }
-  } else {
+  } else if (order.supplierId && order.supplier) {
     const nextRating = Math.max(
       1,
       Number((order.supplier.rating - 0.2).toFixed(1))

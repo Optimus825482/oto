@@ -41,7 +41,7 @@ interface AdminTestLabOrder {
     companyName: string;
     city: string;
     rating: number;
-  };
+  } | null;
   testLabRecord: {
     id: string;
     serialNo: string;
@@ -351,8 +351,8 @@ export default function TestLabPage() {
                             : ""}
                         </p>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          Tedarikçi: {order.supplier.companyName} (
-                          {order.supplier.city})
+                          Tedarikçi: {order.supplier?.companyName ?? "Merkez Stok"} (
+                          {order.supplier?.city ?? "Kendi stoğumuz"})
                         </p>
                       </div>
 
@@ -420,7 +420,7 @@ export default function TestLabPage() {
                     {selectedOrder.inquiry.partCode || ""}
                   </h2>
                   <p className="text-xs text-slate-300 mt-0.5">
-                    Tedarikçi: {selectedOrder.supplier.companyName} • Alış:{" "}
+                    Tedarikçi: {selectedOrder.supplier?.companyName ?? "Merkez Stok"} • Alış:{" "}
                     {formatTRY(selectedOrder.purchasePrice)}
                   </p>
                 </div>

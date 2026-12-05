@@ -170,6 +170,7 @@ model Inquiry {
   offers             SupplierOffer[]
   order              Order?
   notifications      NotificationLog[]
+  payments           Payment[]
 
   @@index([status, createdAt])
   @@index([normalizedPartCode])
@@ -198,8 +199,8 @@ model Order {
   orderNo            String                @unique
   inquiryId          String                @unique
   inquiry            Inquiry               @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
-  supplierId         String
-  supplier           SupplierProfile       @relation(fields: [supplierId], references: [id])
+  supplierId         String? // null = kendi stoğumuzdan satış
+  supplier           SupplierProfile?      @relation(fields: [supplierId], references: [id])
   customerPrice      Float
   purchasePrice      Float
   shippingCost       Float                 @default(350)
@@ -227,6 +228,22 @@ model Order {
   ledgerEntries      SupplierLedgerEntry[]
 
   @@index([status, createdAt])
+}
+
+model Payment {
+  id          String   @id
+  token       String   @unique
+  inquiryId   String
+  inquiry     Inquiry  @relation(fields: [inquiryId], references: [id], onDelete: Cascade)
+  amount      Float
+  provider    String
+  providerRef String?
+  status      String   @default("PENDING") // PENDING | SUCCESS | FAILED | DUPLICATE
+  detailsJson Json
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([inquiryId])
 }
 
 model TestLabRecord {

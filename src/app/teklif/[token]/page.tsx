@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import {
   ShieldCheck,
-  CreditCard,
   Lock,
   CheckCircle2,
   Building2,
@@ -41,14 +40,6 @@ interface OfferDetails {
   paidCustomerPrice?: number | null;
 }
 
-interface PaidOrderResult {
-  orderNo: string;
-  status: string;
-  paymentStatus: string;
-  paymentRef: string;
-  customerPrice: number;
-}
-
 function getCategoryLabel(code: string): string {
   return PART_CATEGORIES.find((c) => c.code === code)?.label ?? code;
 }
@@ -73,17 +64,18 @@ export default function OfferPaymentPage() {
   const [taxNumber, setTaxNumber] = useState("");
   const [taxOffice, setTaxOffice] = useState("");
 
-  const [cardHolderName, setCardHolderName] = useState("");
-  const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
-  const [cardCvc, setCardCvc] = useState("");
+  const [fullName, setFullName] = useState("");
+  const [email, setEmail] = useState("");
+  const [city, setCity] = useState("");
 
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
-  const [paidOrder, setPaidOrder] = useState<PaidOrderResult | null>(null);
+  /** Ödeme sayfasından dönüş sonucu (?odeme=...). */
+  const [returnStatus, setReturnStatus] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
+    setReturnStatus(new URLSearchParams(window.location.search).get("odeme"));
     async function loadOffer() {
       if (!token) return;
       setLoading(true);
@@ -119,18 +111,6 @@ export default function OfferPaymentPage() {
     };
   }, [token]);
 
-  function fillDemoSandboxCard() {
-    setCardHolderName("EMRE KARAHAN");
-    setCardNumber("4543 6000 0000 1234");
-    setCardExpiry("12/28");
-    setCardCvc("842");
-    if (!deliveryAddress.trim()) {
-      setDeliveryAddress(
-        "İkitelli OSB Atatürk Oto Sanayi Sitesi 12. Blok No:4 Başakşehir / İstanbul"
-      );
-    }
-  }
-
   async function handleSubmitPayment(e: React.FormEvent) {
     e.preventDefault();
     setPayError(null);
@@ -139,16 +119,8 @@ export default function OfferPaymentPage() {
       setPayError("Lütfen en az 10 karakterlik eksiksiz teslimat adresi giriniz.");
       return;
     }
-    if (cardHolderName.trim().length < 2) {
-      setPayError("Lütfen kart üzerindeki ad soyad bilgisini giriniz.");
-      return;
-    }
-    if (cardNumber.replace(/\D/g, "").length < 12) {
-      setPayError("Lütfen geçerli bir kart numarası giriniz.");
-      return;
-    }
-    if (!cardExpiry.trim() || !cardCvc.trim()) {
-      setPayError("Lütfen son kullanma tarihi (SKT) ve CVC kodunu giriniz.");
+    if (fullName.trim().length < 2 || city.trim().length < 2 || !email.includes("@")) {
+      setPayError("Lütfen ad soyad, e-posta ve şehir alanlarını doldurunuz.");
       return;
     }
 
@@ -163,35 +135,33 @@ export default function OfferPaymentPage() {
             }
           : undefined;
 
-      const [res] = await Promise.all([
-        fetch(`/api/offers/${encodeURIComponent(token)}/pay`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            cardHolderName: cardHolderName.trim(),
-            cardNumber: cardNumber.trim(),
-            deliveryAddress: deliveryAddress.trim(),
-            invoiceType,
-            taxInfo,
-            coreExchangeRequested:
-              Boolean(settings?.enableCoreExchange) && coreExchangeRequested,
-            vinProgrammingRequested:
-              Boolean(settings?.enableVinProgramming) && vinProgrammingRequested,
-          }),
+      const res = await fetch(`/api/offers/${encodeURIComponent(token)}/pay`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          city: city.trim(),
+          deliveryAddress: deliveryAddress.trim(),
+          invoiceType,
+          taxInfo,
+          coreExchangeRequested:
+            Boolean(settings?.enableCoreExchange) && coreExchangeRequested,
+          vinProgrammingRequested:
+            Boolean(settings?.enableVinProgramming) && vinProgrammingRequested,
         }),
-        new Promise((resolve) => window.setTimeout(resolve, 2000)),
-      ]);
+      });
 
       const json = await res.json();
       if (!res.ok) {
         setPayError(json.error || "Ödeme işlemi tamamlanamadı.");
+        setPaying(false);
         return;
       }
 
-      setPaidOrder(json.order);
+      window.location.assign(json.paymentUrl);
     } catch {
       setPayError("Ödeme sırasında sunucuyla iletişim kurulamadı.");
-    } finally {
       setPaying(false);
     }
   }
@@ -213,8 +183,8 @@ export default function OfferPaymentPage() {
   if (paying) {
     return (
       <BrandLoadingScreen
-        title="Güvenli Ödeme Doğrulanıyor"
-        subtitle="3D Secure Güvence Hesabı (Escrow) ve tedarikçi kargo kodu hazırlanıyor..."
+        title="Ödeme Sayfası Açılıyor"
+        subtitle="Kart bilgileriniz güvenli ödeme sayfasında alınacak..."
         badge="14 GÜN KOŞULSUZ İADE GÜVENCESİ"
       />
     );
@@ -250,7 +220,7 @@ export default function OfferPaymentPage() {
               Ana Sayfaya Dön
             </Link>
           </div>
-        ) : paidOrder || offer.orderNo ? (
+        ) : offer.orderNo ? (
           /* Success / Already Paid Confirmation Card */
           <div className="bg-white rounded-3xl border-2 border-emerald-500 shadow-lg p-6 sm:p-10 max-w-2xl mx-auto space-y-6">
             <div className="flex items-start gap-4">
@@ -264,7 +234,7 @@ export default function OfferPaymentPage() {
                 <h1 className="text-2xl font-extrabold text-navy-900">
                   Siparişiniz Oluşturuldu:{" "}
                   <span className="font-mono text-orange-600">
-                    {paidOrder?.orderNo || offer.orderNo}
+                    {offer.orderNo}
                   </span>
                 </h1>
                 <p className="text-sm text-slate-600">
@@ -293,23 +263,12 @@ export default function OfferPaymentPage() {
                 </div>
                 <div className="font-extrabold text-emerald-700">
                   {formatTRY(
-                    paidOrder?.customerPrice ??
-                      offer.paidCustomerPrice ??
+                    offer.paidCustomerPrice ??
                       offer.customerOfferPrice ??
                       0
                   )}
                 </div>
               </div>
-              {paidOrder?.paymentRef && (
-                <div className="sm:col-span-2">
-                  <div className="text-xs font-semibold text-slate-500">
-                    Güvence İşlem Referansı
-                  </div>
-                  <div className="font-mono font-bold text-navy-900">
-                    {paidOrder.paymentRef}
-                  </div>
-                </div>
-              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -561,25 +520,70 @@ export default function OfferPaymentPage() {
                     <span>Teslimat, Fatura &amp; Güvenli Ödeme</span>
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
-                    256-Bit SSL Sandbox 3D Secure Korumalı Güvence Hesabı
+                    Kart bilgileriniz güvenli ödeme sayfasında alınır; sitemizde saklanmaz.
                   </p>
                 </div>
-
-                <button
-                  type="button"
-                  onClick={fillDemoSandboxCard}
-                  className="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-orange-100 text-navy-900 text-xs font-bold transition-colors cursor-pointer"
-                >
-                  Test Kartı &amp; Adres Doldur
-                </button>
               </div>
 
+              {(returnStatus === "basarisiz" || returnStatus === "inceleniyor") && !payError && (
+                <p role="status" className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
+                  {returnStatus === "basarisiz"
+                    ? "Ödeme tamamlanamadı. Tekrar deneyebilirsiniz."
+                    : "Ödemeniz doğrulanıyor. Tekrar ödeme yapmadan önce bizi arayın."}
+                </p>
+              )}
+
               {payError && (
-                <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
+                <div role="alert" className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
                   <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
                   <span>{payError}</span>
                 </div>
               )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="sm:col-span-2">
+                  <label htmlFor="full-name" className="block text-xs font-semibold text-slate-600 mb-1">
+                    Ad Soyad *
+                  </label>
+                  <input
+                    id="full-name"
+                    type="text"
+                    autoComplete="name"
+                    required
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="email" className="block text-xs font-semibold text-slate-600 mb-1">
+                    E-Posta *
+                  </label>
+                  <input
+                    id="email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm text-slate-900"
+                  />
+                </div>
+                <div>
+                  <label htmlFor="city" className="block text-xs font-semibold text-slate-600 mb-1">
+                    Şehir *
+                  </label>
+                  <input
+                    id="city"
+                    type="text"
+                    autoComplete="address-level1"
+                    required
+                    value={city}
+                    onChange={(e) => setCity(e.target.value)}
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm text-slate-900"
+                  />
+                </div>
+              </div>
 
               {/* 1. Delivery Address */}
               <div>
@@ -692,106 +696,15 @@ export default function OfferPaymentPage() {
                 )}
               </div>
 
-              {/* 3. Sandbox 3D Secure Card Fields */}
-              <div className="space-y-3 pt-2 border-t border-slate-100">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-navy-900 uppercase tracking-wide flex items-center gap-1.5">
-                    <CreditCard className="w-4 h-4 text-orange-500" />
-                    Kart Bilgileri (Sandbox 3D Secure)
-                  </span>
-                  <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded">
-                    Güvence Hesabı Korumalı
-                  </span>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="card-holder"
-                    className="block text-xs font-semibold text-slate-600 mb-1"
-                  >
-                    Kart Sahibi
-                  </label>
-                  <input
-                    id="card-holder"
-                    type="text"
-                    required
-                    value={cardHolderName}
-                    onChange={(e) =>
-                      setCardHolderName(e.target.value.toUpperCase())
-                    }
-                    placeholder="AD SOYAD"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 outline-none text-sm font-semibold uppercase"
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="card-number"
-                    className="block text-xs font-semibold text-slate-600 mb-1"
-                  >
-                    Kart Numarası
-                  </label>
-                  <input
-                    id="card-number"
-                    type="text"
-                    required
-                    maxLength={19}
-                    value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
-                    placeholder="4543 6000 0000 1234"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 outline-none text-sm font-mono font-semibold"
-                  />
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label
-                      htmlFor="card-expiry"
-                      className="block text-xs font-semibold text-slate-600 mb-1"
-                    >
-                      SKT (AA/YY)
-                    </label>
-                    <input
-                      id="card-expiry"
-                      type="text"
-                      required
-                      maxLength={5}
-                      value={cardExpiry}
-                      onChange={(e) => setCardExpiry(e.target.value)}
-                      placeholder="12/28"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 outline-none text-sm font-mono font-semibold"
-                    />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="card-cvc"
-                      className="block text-xs font-semibold text-slate-600 mb-1"
-                    >
-                      CVC / CVV
-                    </label>
-                    <input
-                      id="card-cvc"
-                      type="text"
-                      required
-                      maxLength={4}
-                      value={cardCvc}
-                      onChange={(e) => setCardCvc(e.target.value)}
-                      placeholder="842"
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 outline-none text-sm font-mono font-semibold"
-                    />
-                  </div>
-                </div>
-              </div>
-
               <button
                 type="submit"
                 disabled={paying}
-                className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] flex items-center justify-center gap-2 cursor-pointer"
               >
                 {paying ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Güvence Hesabına İşleniyor...</span>
+                    <span>Ödeme Sayfası Açılıyor...</span>
                   </>
                 ) : (
                   <>

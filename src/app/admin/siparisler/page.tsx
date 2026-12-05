@@ -43,7 +43,7 @@ interface AdminOrderRow {
     id: string;
     companyName: string;
     city: string;
-  };
+  } | null;
   testLabRecord: {
     id: string;
     result: "PASS" | "FAIL";
@@ -95,7 +95,7 @@ export default function AdminOrdersPage() {
         o.inquiry.code.toLowerCase().includes(q) ||
         (o.inquiry.partCode ?? "").toLowerCase().includes(q) ||
         (o.inquiry.customerName ?? "").toLowerCase().includes(q) ||
-        o.supplier.companyName.toLowerCase().includes(q)
+        (o.supplier?.companyName ?? "Merkez Stok").toLowerCase().includes(q)
     );
   }, [orders, searchQuery]);
 
@@ -291,9 +291,9 @@ export default function AdminOrdersPage() {
 
                       <td className="py-3.5 px-4">
                         <p className="font-semibold text-navy-900">
-                          {order.supplier.companyName}
+                          {order.supplier?.companyName ?? "Merkez Stok"}
                         </p>
-                        <p className="text-slate-500">{order.supplier.city}</p>
+                        <p className="text-slate-500">{order.supplier?.city ?? "Kendi stoğumuz"}</p>
                       </td>
 
                       <td className="py-3.5 px-4">
@@ -450,7 +450,7 @@ export default function AdminOrdersPage() {
                     </p>
                     <p className="text-xs text-slate-500">
                       {order.inquiry.customerName || "Müşteri"} •{" "}
-                      {order.supplier.companyName}
+                      {order.supplier?.companyName ?? "Merkez Stok"}
                     </p>
                   </div>
                   <div className="text-right">
