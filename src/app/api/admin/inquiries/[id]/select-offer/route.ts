@@ -61,7 +61,7 @@ export async function POST(
     offer.purchasePrice,
     parsed.data.marginPercent
   );
-  const paymentToken = crypto.randomBytes(8).toString("hex");
+  const paymentToken = crypto.randomBytes(16).toString("hex");
 
   await prisma.supplierOffer.update({
     where: { id: offer.id },

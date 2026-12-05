@@ -34,7 +34,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
   // Parça kodu stokla eşleşiyorsa online ödeme linki, eşleşmiyorsa telefonla sipariş.
   const code = inquiry.normalizedPartCode ?? "";
   const paymentToken = (await findStockByCodes([code])).has(code)
-    ? crypto.randomBytes(8).toString("hex")
+    ? crypto.randomBytes(16).toString("hex")
     : null;
 
   await prisma.inquiry.update({
