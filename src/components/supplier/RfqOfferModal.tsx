@@ -104,7 +104,7 @@ export default function RfqOfferModal({
 
     const numericPrice = Number(purchasePrice);
     if (!Number.isFinite(numericPrice) || numericPrice <= 0) {
-      setError("Lütfen 0'dan büyük geçerli bir tedarik fiyatı giriniz.");
+      setError("Lütfen 0'dan büyük geçerli bir fiyat giriniz.");
       return;
     }
     if (conditionNote.trim().length < 3) {
@@ -251,7 +251,7 @@ export default function RfqOfferModal({
               htmlFor="purchasePrice"
               className="block text-sm font-semibold text-navy-900"
             >
-              Alış / Tedarik Fiyatınız (₺)
+              Fiyat (₺)
             </label>
             <div className="relative">
               <input

@@ -207,7 +207,7 @@ export function Footer() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
           <div>© 2026 OtoBeyinPazari.com — Tüm Hakları Saklıdır.</div>
           <div className="font-medium text-slate-300 text-center">
-            Güvenli 3D Ödeme • Kurumsal E-Fatura • 14 Gün Koşulsuz İade
+            Test Garantili Merkezi Tedarik • Güvenli 3D Ödeme • Kurumsal E-Fatura • 14 Gün Koşulsuz İade
           </div>
         </div>
       </div>

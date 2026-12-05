@@ -7,7 +7,6 @@ import {
   PackageSearch,
   HelpCircle,
   Handshake,
-  LogIn,
   Menu,
   X,
 } from "lucide-react";
@@ -38,14 +37,7 @@ export function Header({
     <header className="w-full bg-white shadow-sm md:sticky top-0 z-40 no-print">
       {/* Top Utility Strip */}
       <div className="bg-navy-950 text-slate-200 text-xs border-b border-navy-800/60">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2 truncate">
-            <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-            <span className="font-medium truncate">
-              Test Garantili Merkezi Tedarik • 14 Gün Koşulsuz İade
-            </span>
-          </div>
-
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-9 flex items-center justify-end gap-4">
           <nav
             aria-label="Hızlı erişim menüsü"
             className="flex items-center gap-3 sm:gap-5 shrink-0"
@@ -70,14 +62,6 @@ export function Header({
             >
               <Handshake className="w-3.5 h-3.5 text-emerald-400" />
               <span>Tedarikçi Ol</span>
-            </Link>
-            <Link
-              href="/giris"
-              className="inline-flex items-center gap-1.5 hover:text-orange-400 transition-colors font-medium"
-            >
-              <LogIn className="w-3.5 h-3.5 text-slate-400" />
-              <span className="hidden xs:inline">Tedarikçi / Admin Giriş</span>
-              <span className="xs:hidden">Giriş</span>
             </Link>
             <PwaInstallButton
               label="Uygulamayı Kur"
