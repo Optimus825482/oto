@@ -282,6 +282,11 @@ model SystemSetting {
   vinProgrammingFee    Float    @default(1500)
   enableB2bDealers     Boolean  @default(true)
   b2bDiscountPercent   Float    @default(8)
+  companyName          String   @default("OtoBeyinPazari.com")
+  companyAddress       String   @default("İkitelli OSB Test & Operasyon Merkezi / İstanbul")
+  companyPhone         String   @default("0850 300 45 00")
+  companyEmail         String   @default("")
+  workingHours         String   @default("Pzt – Cmt: 08:30 – 18:30")
   updatedAt            DateTime @updatedAt
 }
 
@@ -313,4 +318,20 @@ model B2BApplication {
   specialtyBrands  String[] @default([])
   status           String   @default("PENDING")
   createdAt        DateTime @default(now())
+}
+
+// Merkezin kendi elindeki beyin stoğu. Fiyat bilgisi bilinçli olarak tutulmaz.
+model StockItem {
+  id             String       @id @default(cuid())
+  oemCode        String
+  normalizedCode String
+  brand          String
+  category       PartCategory @default(ECU)
+  quantity       Int          @default(1)
+  condition      String       @default("İkinci El — Test Garantili")
+  notes          String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@index([normalizedCode])
 }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
+import { useCompanyInfo } from "@/lib/useCompanyInfo";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -93,6 +94,7 @@ export default function TedarikciSiparislerPage() {
     loadOrders(false);
   }, [loadOrders]);
   useLiveRefresh(() => loadOrders(true));
+  const company = useCompanyInfo();
 
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [query, setQuery] = useState("");
@@ -442,8 +444,7 @@ export default function TedarikciSiparislerPage() {
                           Teslimat Merkezi Adresi
                         </span>
                         <span className="font-semibold text-navy-900">
-                          OtoBeyinPazari Merkez Test Laboratuvarı — İkitelli OSB
-                          / İstanbul
+                          {company.companyName} — {company.companyAddress}
                         </span>
                       </div>
                     </div>

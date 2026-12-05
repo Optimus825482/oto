@@ -145,6 +145,7 @@ describe("Public, Catalog, VIN, Inquiry, Offer & Certificate APIs", () => {
           brand: { contains: "Volkswagen", mode: "insensitive" },
         },
         orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+        omit: { referencePrice: true },
         take: 8,
       });
     });

@@ -7,6 +7,8 @@ import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
 import {
   Activity,
+  Boxes,
+  Contact,
   Building2,
   Database,
   ExternalLink,
@@ -42,6 +44,12 @@ const NAV_ITEMS = [
     exact: true,
   },
   {
+    href: "/admin/stok",
+    label: "Stok",
+    icon: Boxes,
+    exact: false,
+  },
+  {
     href: "/admin/test-lab",
     label: "Test Laboratuvarı",
     icon: FlaskConical,
@@ -63,6 +71,12 @@ const NAV_ITEMS = [
     href: "/admin/tedarikciler",
     label: "Tedarikçiler & Katalog",
     icon: Building2,
+    exact: false,
+  },
+  {
+    href: "/admin/firma",
+    label: "Firma Bilgileri",
+    icon: Contact,
     exact: false,
   },
   {

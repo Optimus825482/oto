@@ -25,7 +25,6 @@ import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
 import {
   INQUIRY_STATUS_LABELS,
   PART_CATEGORIES,
-  formatTRY,
 } from "@/types/domain";
 
 interface InquiryTrackingData {
@@ -269,15 +268,15 @@ export default function TrackingDetailPage() {
                   </div>
                   <div className="mt-1 text-base font-extrabold text-navy-900">
                     {data.customerOfferPrice != null
-                      ? formatTRY(data.customerOfferPrice)
-                      : "Fiyat Toplanıyor"}
+                      ? "Fiyat SMS ile İletildi"
+                      : "Fiyat Hazırlanıyor"}
                   </div>
                   <div className="text-xs text-emerald-700 font-medium mt-0.5">
                     {data.order?.paymentStatus === "ESCROW_HELD"
                       ? "Güvence Hesabında Korunuyor"
                       : data.order?.paymentStatus === "RELEASED"
                         ? "Ödeme Tamamlandı"
-                        : "KDV & Test Dahil Tek Fiyat"}
+                        : "Telefonunuza SMS ile bildirilir"}
                   </div>
                 </div>
 

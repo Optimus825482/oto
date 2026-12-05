@@ -16,12 +16,11 @@ import {
   Layers,
   RotateCcw,
 } from "lucide-react";
-import { PART_CATEGORIES, formatTRY } from "@/types/domain";
+import { PART_CATEGORIES } from "@/types/domain";
 import type { VinDecodeResult } from "@/lib/vin";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
 
 export interface QuickInquiryFormProps {
-  prefillPartCode?: string;
   prefillCategory?: string;
   prefillNonce?: number;
 }
@@ -36,7 +35,6 @@ interface CompatiblePartPreview {
   yearRange?: string | null;
   engineCode?: string | null;
   manufacturer: string;
-  referencePrice?: number | null;
 }
 
 interface CreatedInquiryResponse {
@@ -50,12 +48,11 @@ interface CreatedInquiryResponse {
 }
 
 export function QuickInquiryForm({
-  prefillPartCode = "",
   prefillCategory = "ECU",
   prefillNonce = 0,
 }: QuickInquiryFormProps) {
   const [customerPhone, setCustomerPhone] = useState("");
-  const [partCode, setPartCode] = useState(prefillPartCode);
+  const [partCode, setPartCode] = useState("");
   const [vin, setVin] = useState("");
   const [customerName, setCustomerName] = useState("");
   const [category, setCategory] = useState(prefillCategory || "ECU");
@@ -112,15 +109,36 @@ export function QuickInquiryForm({
   }, [partCode, showSuggestions]);
 
   useEffect(() => {
-    if (prefillPartCode) {
-      setPartCode(prefillPartCode);
-      setCreatedInquiry(null);
-      setSubmitError(null);
-    }
     if (prefillCategory && prefillCategory !== "ALL") {
       setCategory(prefillCategory);
     }
-  }, [prefillPartCode, prefillCategory, prefillNonce]);
+  }, [prefillCategory, prefillNonce]);
+
+  // Yazılan OEM kodu kendi stoğumuzda var mı? (fiyat gösterilmez)
+  const [stockStatus, setStockStatus] = useState<"idle" | "inStock" | "notInStock">("idle");
+  useEffect(() => {
+    const code = partCode.replace(/[^a-z0-9]/gi, "");
+    setStockStatus("idle");
+    if (code.length < 5 || !/\d/.test(code)) return;
+
+    const controller = new AbortController();
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch(`/api/stock/check?code=${encodeURIComponent(code)}`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        setStockStatus(data.inStock ? "inStock" : "notInStock");
+      } catch {
+        // iptal veya geçici hata: durum gösterilmez
+      }
+    }, 350);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [partCode]);
 
   async function handleDecodeVin(targetVin?: string) {
     const cleanVin = (targetVin ?? vin).trim().toUpperCase().replace(/\s+/g, "");
@@ -225,7 +243,7 @@ export function QuickInquiryForm({
     return (
       <BrandLoadingScreen
         title="Talebiniz Oluşturuluyor"
-        subtitle="50+ onaylı tedarikçimiz ve OEM arşivimizle eşleştiriliyor..."
+        subtitle="Stok ve tedarik ağımızla eşleştiriliyor..."
         badge="OTOBEYİNPAZARI AKILLI TEDARİK AĞI"
       />
     );
@@ -247,7 +265,7 @@ export function QuickInquiryForm({
                 TALEP BAŞARIYLA ALINDI
               </span>
               <span className="text-xs text-slate-500 font-medium">
-                SMS Bildirimi Gönderildi
+                Takip numaranız SMS ile iletilecek
               </span>
             </div>
 
@@ -259,9 +277,9 @@ export function QuickInquiryForm({
             </h3>
 
             <p className="text-sm text-slate-600 leading-relaxed">
-              Talebiniz onaylı tedarikçi ağımıza yönlendiriliyor,{" "}
-              <strong className="text-navy-900">15-30 dk içinde</strong>{" "}
-              SMS/WhatsApp ile test onaylı fiyat iletilecektir.
+              Talebiniz ekibimize ulaştı. Test onaylı fiyatı{" "}
+              <strong className="text-navy-900">SMS ile</strong> ileteceğiz; durumu
+              takip numaranızla izleyebilirsiniz.
             </p>
 
             <div className="flex flex-wrap gap-2 text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
@@ -490,12 +508,7 @@ export function QuickInquiryForm({
                             <span className="font-mono text-xs font-bold text-navy-900 truncate">
                               {part.oemCode}
                             </span>
-                            <span className="text-[11px] font-bold text-orange-600 shrink-0">
-                              {part.referencePrice != null
-                                ? formatTRY(part.referencePrice)
-                                : "Teklif Al"}
-                            </span>
-                          </div>
+                                          </div>
                           <div className="flex items-center justify-between gap-2 mt-1 text-[11px] text-slate-600">
                             <span className="truncate">
                               {part.manufacturer} • {part.model}
@@ -598,11 +611,6 @@ export function QuickInquiryForm({
                             <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700">
                               {item.category}
                             </span>
-                            {item.referencePrice != null && (
-                              <span className="text-xs font-bold text-orange-600">
-                                {formatTRY(item.referencePrice)}
-                              </span>
-                            )}
                           </div>
                         </div>
                         <p className="text-[11.5px] text-slate-600 truncate mt-0.5">
@@ -618,13 +626,34 @@ export function QuickInquiryForm({
                     <strong className="text-navy-900 block">
                       Arşivde birebir eşleşme görünmüyor — sorun değil!
                     </strong>
-                    Yazdığınız kodla gönderdiğinizde 50+ onaylı tedarikçimizden
-                    anında sorgulayıp SMS ile fiyat döneriz.
+                    Yazdığınız kodla gönderdiğinizde tedarikçilerimizden
+                    sorgulayıp SMS ile fiyat döneriz.
                   </div>
                 ) : null}
               </div>
             )}
           </div>
+        </div>
+
+        <div aria-live="polite">
+          {stockStatus === "inStock" && (
+            <p className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>
+                <strong>Bu parça stoğumuzda var.</strong> Fiyat almak için telefon
+                numaranızı yazıp talep gönderin.
+              </span>
+            </p>
+          )}
+          {stockStatus === "notInStock" && (
+            <p className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-orange-500" />
+              <span>
+                Bu parça şu an stoğumuzda görünmüyor. Talep gönderin, tedarikçilerimize
+                soralım.
+              </span>
+            </p>
+          )}
         </div>
 
         {/* Optional Fields: Name, Category, Note */}

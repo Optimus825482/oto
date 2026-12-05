@@ -11,10 +11,6 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/storefront/Header";
 import { QuickInquiryForm } from "@/components/storefront/QuickInquiryForm";
-import {
-  CatalogSection,
-  type CatalogPartItem,
-} from "@/components/storefront/CatalogSection";
 import { HowItWorksSection } from "@/components/storefront/HowItWorksSection";
 import { Footer } from "@/components/storefront/Footer";
 
@@ -34,8 +30,6 @@ function StorefrontContent() {
   const initialCat = searchParams.get("category")?.toUpperCase() || "ALL";
 
   const [activeCategory, setActiveCategory] = useState<string>(initialCat);
-  const [prefillPartCode, setPrefillPartCode] = useState<string>("");
-  const [prefillCategory, setPrefillCategory] = useState<string>("ECU");
   const [prefillNonce, setPrefillNonce] = useState<number>(0);
 
   useEffect(() => {
@@ -52,21 +46,9 @@ function StorefrontContent() {
     }
   }
 
+  // Kategori seçimi sorgu formundaki kategoriyi doldurur.
   function handleSelectCategory(code: string) {
     setActiveCategory(code);
-    scrollToElement("katalog");
-  }
-
-  function handleSelectPart(part: CatalogPartItem) {
-    setPrefillPartCode(part.oemCode);
-    setPrefillCategory(part.category || "ECU");
-    setPrefillNonce((n) => n + 1);
-    scrollToElement("hizli-talep");
-  }
-
-  function handleAskMissingPart(searchedCode: string, category: string) {
-    setPrefillPartCode(searchedCode || "Katalog Dışı Parça Talebi");
-    setPrefillCategory(category === "ALL" ? "ECU" : category);
     setPrefillNonce((n) => n + 1);
     scrollToElement("hizli-talep");
   }
@@ -109,8 +91,7 @@ function StorefrontContent() {
 
           {/* Quick Inquiry Card */}
           <QuickInquiryForm
-            prefillPartCode={prefillPartCode}
-            prefillCategory={prefillCategory}
+            prefillCategory={activeCategory}
             prefillNonce={prefillNonce}
           />
 
@@ -140,14 +121,6 @@ function StorefrontContent() {
             </div>
           </div>
         </section>
-
-        {/* Live Catalog Section */}
-        <CatalogSection
-          activeCategory={activeCategory}
-          onSelectCategory={setActiveCategory}
-          onSelectPart={handleSelectPart}
-          onAskMissingPart={handleAskMissingPart}
-        />
 
         {/* How It Works, Standards & Dynamic Value-Add Services */}
         <HowItWorksSection />

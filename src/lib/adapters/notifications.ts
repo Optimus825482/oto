@@ -1,5 +1,6 @@
 import type { NotificationChannel } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { sendSms } from "@/lib/adapters/sms";
 
 export interface SendNotificationInput {
   channel: NotificationChannel;
@@ -10,9 +11,11 @@ export interface SendNotificationInput {
 }
 
 export async function sendNotification(input: SendNotificationInput) {
-  // Production hook: plug NetGSM / WhatsApp Business API here when env tokens are configured.
-  const provider = process.env.SMS_PROVIDER || "sandbox";
-  const status = provider === "sandbox" ? "SANDBOX_SENT" : "SENT";
+  // SMS gerçek sağlayıcıya gider; WhatsApp/Panel bildirimleri şimdilik yalnızca kaydedilir.
+  const status =
+    input.channel === "SMS"
+      ? await sendSms(input.recipient, input.message)
+      : "SANDBOX_SENT";
 
   return prisma.notificationLog.create({
     data: {

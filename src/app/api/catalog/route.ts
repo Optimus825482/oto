@@ -47,6 +47,7 @@ export async function GET(req: Request) {
 
   const items = await prisma.catalogPart.findMany({
     where,
+    omit: { referencePrice: true }, // sitede fiyat gösterilmez
     orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
   });
 

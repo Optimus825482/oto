@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { findStockByCodes } from "@/lib/stock";
 
 export async function GET() {
   const auth = await requireRole(["ADMIN", "OPERATOR"]);
@@ -30,5 +31,14 @@ export async function GET() {
     },
   });
 
-  return NextResponse.json({ inquiries });
+  const stock = await findStockByCodes(
+    inquiries.map((i) => i.normalizedPartCode ?? "")
+  );
+
+  return NextResponse.json({
+    inquiries: inquiries.map((i) => ({
+      ...i,
+      stock: stock.get(i.normalizedPartCode ?? "") ?? null,
+    })),
+  });
 }

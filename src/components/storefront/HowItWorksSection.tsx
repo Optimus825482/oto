@@ -18,7 +18,6 @@ import {
   Sparkles,
   Lock,
 } from "lucide-react";
-import { formatTRY } from "@/types/domain";
 
 export interface PublicSystemSettings {
   enableCoreExchange: boolean;
@@ -374,20 +373,14 @@ export function HowItWorksSection() {
                   <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
                     <RefreshCw className="w-5 h-5" />
                   </div>
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 text-xs font-extrabold">
-                    -{formatTRY(settings.coreDepositAmount)}
-                  </span>
                 </div>
                 <div>
                   <h4 className="text-sm sm:text-base font-bold text-white">
-                    Eski Beyin İadesi (-{formatTRY(settings.coreDepositAmount)})
+                    Eski Beyin İadesi
                   </h4>
                   <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                    Arızalı eski beyninizi merkezimize göndererek{" "}
-                    <strong className="text-white">
-                      {formatTRY(settings.coreDepositAmount)}
-                    </strong>{" "}
-                    tutarında core exchange iade avantajından yararlanın.
+                    Arızalı eski beyninizi merkezimize göndererek core exchange iade
+                    avantajından yararlanın.
                   </p>
                 </div>
               </div>
@@ -399,14 +392,10 @@ export function HowItWorksSection() {
                   <div className="w-10 h-10 rounded-xl bg-orange-500/20 border border-orange-400/30 text-orange-300 flex items-center justify-center shrink-0">
                     <Cpu className="w-5 h-5" />
                   </div>
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-orange-500/20 text-orange-300 text-xs font-extrabold">
-                    +{formatTRY(settings.vinProgrammingFee)}
-                  </span>
                 </div>
                 <div>
                   <h4 className="text-sm sm:text-base font-bold text-white">
-                    Şaseye Göre Tak-Çalıştır Programlama (+
-                    {formatTRY(settings.vinProgrammingFee)})
+                    Şaseye Göre Tak-Çalıştır Programlama
                   </h4>
                   <p className="text-xs text-slate-300 mt-1 leading-relaxed">
                     Aracınızın şase (VIN) ve immobilizer verilerine göre

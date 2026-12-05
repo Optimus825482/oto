@@ -65,6 +65,7 @@ export interface AdminInquiry {
   broadcastedAt: string | null;
   createdAt: string;
   offers: AdminSupplierOffer[];
+  stock?: { quantity: number; condition: string } | null;
   order?: {
     id: string;
     orderNo: string;
@@ -92,6 +93,8 @@ export default function RfqComparePanel({
     text: string;
   } | null>(null);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [directPrice, setDirectPrice] = useState("");
+  const [sendingPrice, setSendingPrice] = useState(false);
   const [originUrl, setOriginUrl] = useState<string>("https://otobeyinpazari.com");
 
   useEffect(() => {
@@ -103,6 +106,7 @@ export default function RfqComparePanel({
   useEffect(() => {
     setFeedback(null);
     setCopiedLink(false);
+    setDirectPrice("");
     if (!inquiry) {
       setSelectedOfferId("");
       setMarginPercent(22);
@@ -266,6 +270,40 @@ export default function RfqComparePanel({
 
   const isLockedToOrder = Boolean(inquiry.order);
 
+  async function handleSendDirectPrice(e: React.FormEvent) {
+    e.preventDefault();
+    if (!inquiry) return;
+    setSendingPrice(true);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/inquiries/${inquiry.id}/send-price`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ price: Number(directPrice) }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({ type: "error", text: data.error || "Fiyat gönderilemedi." });
+        return;
+      }
+      setFeedback({
+        type: data.smsStatus === "FAILED" ? "error" : "success",
+        text:
+          data.smsStatus === "SENT"
+            ? "Fiyat müşteriye SMS ile gönderildi."
+            : data.smsStatus === "FAILED"
+              ? "Fiyat kaydedildi ama SMS gönderilemedi."
+              : "Fiyat kaydedildi. SMS sağlayıcısı bağlı olmadığı için SMS gönderilmedi (test modu).",
+      });
+      setDirectPrice("");
+      await onUpdated();
+    } catch {
+      setFeedback({ type: "error", text: "Bağlantı hatası oluştu." });
+    } finally {
+      setSendingPrice(false);
+    }
+  }
+
   return (
     <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
       {/* Header */}
@@ -324,6 +362,49 @@ export default function RfqComparePanel({
             <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
             <span>{feedback.text}</span>
           </div>
+        )}
+
+        {/* Kendi stoğumuzdan fiyat */}
+        {!isLockedToOrder && (
+          <form
+            onSubmit={handleSendDirectPrice}
+            className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3 ${
+              inquiry.stock ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"
+            }`}
+          >
+            <div>
+              <p className="text-sm font-bold text-navy-900">
+                {inquiry.stock
+                  ? `Stokta var: ${inquiry.stock.quantity} adet`
+                  : "Stokta eşleşme yok"}
+              </p>
+              <p className="text-xs text-slate-600 mt-0.5">
+                {inquiry.stock
+                  ? inquiry.stock.condition
+                  : "Tedarikçilere sorun; elinizde fiyat varsa buradan da gönderebilirsiniz."}
+              </p>
+            </div>
+            <div className="flex items-end gap-2">
+              <label className="text-xs font-semibold text-slate-600">
+                Fiyat (₺)
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={directPrice}
+                  onChange={(e) => setDirectPrice(e.target.value)}
+                  className="mt-1 block w-32 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+                />
+              </label>
+              <button
+                type="submit"
+                disabled={sendingPrice}
+                className="rounded-xl bg-navy-900 text-white px-4 py-2.5 text-sm font-bold active:scale-[0.97] transition-transform duration-150 disabled:opacity-60 cursor-pointer"
+              >
+                {sendingPrice ? "Gönderiliyor..." : "SMS ile Gönder"}
+              </button>
+            </div>
+          </form>
         )}
 
         {/* Broadcast CTA for NEW inquiries */}

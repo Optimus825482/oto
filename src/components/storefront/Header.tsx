@@ -170,7 +170,7 @@ export function Header({
               return (
                 <Link
                   key={cat.code}
-                  href={`/?category=${cat.code}#katalog`}
+                  href={`/?category=${cat.code}#hizli-talep`}
                   className={`whitespace-nowrap px-2.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-bold tracking-wide transition-colors ${
                     isActive
                       ? "bg-navy-900 text-white shadow-sm"
@@ -219,7 +219,7 @@ export function Header({
                 return (
                   <Link
                     key={cat.code}
-                    href={cat.code === "ALL" ? "/" : `/?category=${cat.code}#katalog`}
+                    href={cat.code === "ALL" ? "/" : `/?category=${cat.code}#hizli-talep`}
                     className={cls}
                     onClick={() => setMenuOpen(false)}
                   >

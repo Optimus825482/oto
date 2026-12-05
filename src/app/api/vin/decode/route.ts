@@ -44,6 +44,7 @@ export async function POST(req: Request) {
         },
         orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
         take: 8,
+        omit: { referencePrice: true },
       });
       if (Array.isArray(matched)) {
         compatibleParts = matched;

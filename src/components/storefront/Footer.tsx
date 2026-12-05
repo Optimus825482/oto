@@ -18,17 +18,19 @@ import {
   fetchPublicSettings,
   type PublicSystemSettings,
 } from "@/components/storefront/HowItWorksSection";
+import { useCompanyInfo } from "@/lib/useCompanyInfo";
 
 const FOOTER_CATEGORIES = [
-  { label: "Motor Beyni ECU", href: "/?category=ECU#katalog" },
-  { label: "Şanzıman Beyni TCU", href: "/?category=TCU#katalog" },
-  { label: "ABS / ESP Beyni", href: "/?category=ABS#katalog" },
-  { label: "Konfor Beyni BCM/BSI", href: "/?category=BCM#katalog" },
-  { label: "Airbag Beyni SRS", href: "/?category=SRS#katalog" },
-  { label: "EPS & AdBlue Modülleri", href: "/?category=OTHER#katalog" },
+  { label: "Motor Beyni ECU", href: "/?category=ECU#hizli-talep" },
+  { label: "Şanzıman Beyni TCU", href: "/?category=TCU#hizli-talep" },
+  { label: "ABS / ESP Beyni", href: "/?category=ABS#hizli-talep" },
+  { label: "Konfor Beyni BCM/BSI", href: "/?category=BCM#hizli-talep" },
+  { label: "Airbag Beyni SRS", href: "/?category=SRS#hizli-talep" },
+  { label: "EPS & AdBlue Modülleri", href: "/?category=OTHER#hizli-talep" },
 ];
 
 export function Footer() {
+  const company = useCompanyInfo();
   const [settings, setSettings] = useState<PublicSystemSettings>(
     DEFAULT_PUBLIC_SETTINGS
   );
@@ -89,15 +91,6 @@ export function Footer() {
                 >
                   <ArrowRight className="w-3.5 h-3.5 text-orange-500/80" />
                   <span>Hızlı Beyin / Şase Sorgu</span>
-                </Link>
-              </li>
-              <li>
-                <Link
-                  href="/#katalog"
-                  className="hover:text-orange-400 transition-colors inline-flex items-center gap-1.5"
-                >
-                  <ArrowRight className="w-3.5 h-3.5 text-orange-500/80" />
-                  <span>OEM Parça Kataloğu</span>
                 </Link>
               </li>
               <li>
@@ -176,7 +169,7 @@ export function Footer() {
                 className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-slate-200 text-xs font-semibold transition-colors"
               >
                 <LogIn className="w-3.5 h-3.5 text-orange-400" />
-                <span>Tedarikçi / Admin Girişi</span>
+                <span>Tedarikçi Girişi</span>
               </Link>
             </div>
 
@@ -184,19 +177,27 @@ export function Footer() {
               <div className="flex items-start gap-2">
                 <MapPin className="w-3.5 h-3.5 text-orange-400 shrink-0 mt-0.5" />
                 <span>
-                  İkitelli OSB Test &amp; Operasyon Merkezi / İstanbul
+                  {company.companyAddress}
                 </span>
               </div>
               <div className="flex items-center gap-2">
                 <Phone className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                <span className="font-semibold text-slate-200">
-                  0850 300 45 00
-                </span>
+                <a
+                  href={`tel:${company.companyPhone.replace(/[^\d+]/g, "")}`}
+                  className="font-semibold text-slate-200 hover:text-orange-400"
+                >
+                  {company.companyPhone}
+                </a>
               </div>
               <div className="flex items-center gap-2">
                 <Clock className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span>Pzt – Cmt: 08:30 – 18:30</span>
+                <span>{company.workingHours}</span>
               </div>
+              {company.companyEmail && (
+                <a href={`mailto:${company.companyEmail}`} className="block break-all hover:text-orange-400">
+                  {company.companyEmail}
+                </a>
+              )}
             </div>
           </div>
         </div>
@@ -205,7 +206,7 @@ export function Footer() {
       {/* Bottom Legal Bar */}
       <div className="border-t border-navy-800/80 bg-navy-950/90">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] text-slate-400">
-          <div>© 2026 OtoBeyinPazari.com — Tüm Hakları Saklıdır.</div>
+          <div>© 2026 {company.companyName} — Tüm Hakları Saklıdır.</div>
           <div className="font-medium text-slate-300 text-center">
             Test Garantili Merkezi Tedarik • Güvenli 3D Ödeme • Kurumsal E-Fatura • 14 Gün Koşulsuz İade
           </div>

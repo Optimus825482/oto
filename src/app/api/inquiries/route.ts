@@ -109,7 +109,7 @@ export async function POST(req: Request) {
       channel: "SMS",
       recipient: inquiry.customerPhone,
       template: "INQUIRY_CREATED",
-      message: `Sayın Müşterimiz, ${inquiry.code} takip numaralı beyin parça talebiniz alınmıştır. Onaylı tedarik ağımızda sorgulama başlatılmıştır.`,
+      message: `Talebiniz alındı. Takip numaranız: ${inquiry.code}. Durum: ${process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"}/takip/${inquiry.code}`,
       relatedInquiryId: inquiry.id,
     });
   } catch (err) {
