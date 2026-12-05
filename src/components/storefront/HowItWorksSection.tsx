@@ -60,22 +60,26 @@ export async function fetchPublicSettings(): Promise<PublicSystemSettings> {
 
 const STEPS = [
   ["Talep gönderin", "Parça veya şase numarası ile telefonunuz yeterli."],
-  ["Fiyat SMS ile gelsin", "Stoğumuzda yoksa tedarikçilerimizden bulur, tek fiyat iletiriz."],
-  ["Test edilmiş parça kapınızda", "Parça test edilir, faturalı gönderilir. 14 gün iade hakkınız var."],
+  ["Parçayı bulalım", "Stoğumuza bakar, yoksa tedarikçi ağımıza sorarız."],
+  ["Fiyat SMS ile gelsin", "Size tek bir fiyat iletiriz; onaylarsanız güvenli ödeme yaparsınız."],
+  ["Test edilip gönderilsin", "Parça test edilir, faturalı olarak adresinize gönderilir."],
 ];
 
 export function HowItWorksSection() {
   return (
-    <section id="nasil-calisir" aria-labelledby="nasil-calisir-baslik" className="scroll-mt-24 space-y-4">
-      <h2 id="nasil-calisir-baslik" className="text-center text-lg font-extrabold text-navy-900">
-        Nasıl çalışır?
-      </h2>
-      <ol className="grid gap-3 sm:grid-cols-3">
+    <section id="nasil-calisir" aria-labelledby="nasil-calisir-baslik" className="scroll-mt-24 space-y-8">
+      <div className="space-y-2">
+        <p className="text-xs font-bold tracking-widest text-orange-600">SÜREÇ</p>
+        <h2 id="nasil-calisir-baslik" className="text-2xl sm:text-3xl font-extrabold text-navy-900">
+          Nasıl çalışır?
+        </h2>
+      </div>
+      <ol className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
         {STEPS.map(([title, text], i) => (
-          <li key={title} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-1">
-            <span className="text-xs font-bold text-orange-600">{i + 1}</span>
-            <h3 className="text-sm font-bold text-navy-900">{title}</h3>
-            <p className="text-sm text-slate-600">{text}</p>
+          <li key={title} className="border-t-2 border-navy-900 pt-4 space-y-2">
+            <span className="font-mono text-sm font-bold text-orange-600">0{i + 1}</span>
+            <h3 className="text-base font-bold text-navy-900">{title}</h3>
+            <p className="text-sm leading-relaxed text-slate-600">{text}</p>
           </li>
         ))}
       </ol>

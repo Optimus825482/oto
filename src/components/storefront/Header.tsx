@@ -12,6 +12,7 @@ export function Header() {
           <img src="/assets/logo-main.jpg" alt="OtoBeyinPazari.com" className="h-9 sm:h-11 w-auto object-contain" />
         </Link>
         <nav aria-label="Ana menü" className="flex items-center gap-1">
+          <Link href="/#nasil-calisir" className={`${LINK} hidden sm:block`}>Nasıl Çalışır</Link>
           <Link href="/takip" className={LINK}>Sipariş Takip</Link>
           <Link href="/tedarikci-basvuru" className={LINK}>Tedarikçi Ol</Link>
         </nav>

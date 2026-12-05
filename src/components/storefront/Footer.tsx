@@ -2,7 +2,6 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import {
   DEFAULT_PUBLIC_SETTINGS,
   fetchPublicSettings,
@@ -27,7 +26,7 @@ export function Footer() {
   }, []);
 
   return (
-    <footer className="bg-navy-950 text-slate-300 mt-12 text-sm no-print">
+    <footer className="bg-navy-950 text-slate-300 border-t border-navy-800 text-sm no-print">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row sm:justify-between gap-8">
         <address className="not-italic space-y-1.5">
           <p className="font-bold text-white">{company.companyName}</p>
@@ -51,7 +50,6 @@ export function Footer() {
           {settings.enableB2bDealers && (
             <Link href="/b2b-bayi" className="hover:text-orange-400">Özel Servis Başvurusu</Link>
           )}
-          <PwaInstallButton label="Uygulamayı Kur" appTitle="OtoBeyinPazari.com" variant="compact" />
         </nav>
       </div>
       <div className="border-t border-navy-800 px-4 py-4 text-center text-xs text-slate-400 space-y-1">
