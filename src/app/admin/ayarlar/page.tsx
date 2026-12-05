@@ -39,6 +39,7 @@ interface SupplierApplicationRow {
   email: string | null;
   city: string;
   district: string | null;
+  vehicleTypes: string[];
   specialtyBrands: string[];
   monthlyStock: string | null;
   note: string | null;
@@ -784,6 +785,13 @@ export default function AdminSettingsPage() {
                             </span>
                           )}
                         </div>
+
+                        {app.vehicleTypes.length > 0 && (
+                          <p className="text-xs text-slate-600">
+                            Araç tipi:{" "}
+                            <span className="font-semibold text-navy-900">{app.vehicleTypes.join(", ")}</span>
+                          </p>
+                        )}
 
                         {app.specialtyBrands.length > 0 && (
                           <div className="flex flex-wrap gap-1.5 pt-1">

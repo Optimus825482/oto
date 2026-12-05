@@ -293,6 +293,7 @@ model SupplierApplication {
   email           String?
   city            String
   district        String?
+  vehicleTypes    String[] @default([])
   specialtyBrands String[] @default([])
   monthlyStock    String?
   note            String?

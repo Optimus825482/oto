@@ -14,6 +14,10 @@ const supplierApplicationSchema = z.object({
     .or(z.literal("")),
   city: z.string().trim().min(2, "Şehir bilgisi zorunludur."),
   district: z.string().trim().optional().or(z.literal("")),
+  vehicleTypes: z
+    .array(z.string().trim())
+    .default([])
+    .transform((items) => items.filter(Boolean)),
   specialtyBrands: z
     .array(z.string().trim())
     .default([])
@@ -51,6 +55,7 @@ export async function POST(req: Request) {
       email: data.email || null,
       city: data.city,
       district: data.district || null,
+      vehicleTypes: data.vehicleTypes,
       specialtyBrands: data.specialtyBrands,
       monthlyStock: data.monthlyStock || null,
       note: data.note || null,

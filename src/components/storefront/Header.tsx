@@ -4,12 +4,10 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   ShieldCheck,
-  Search,
   PackageSearch,
   HelpCircle,
   Handshake,
   LogIn,
-  Cpu,
   Menu,
   X,
 } from "lucide-react";
@@ -19,15 +17,11 @@ import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 export interface HeaderProps {
   activeCategory?: string;
   onSelectCategory?: (categoryCode: string) => void;
-  onJumpToInquiry?: () => void;
-  onJumpToCatalog?: () => void;
 }
 
 export function Header({
   activeCategory = "ALL",
   onSelectCategory,
-  onJumpToInquiry,
-  onJumpToCatalog,
 }: HeaderProps) {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -119,47 +113,6 @@ export function Header({
             <Menu className="w-5 h-5" />
             <span>Kategoriler</span>
           </button>
-          </div>
-
-          {/* Center: Quick Inquiry & Search Jump */}
-          <div className="flex items-center gap-2 sm:gap-3 w-full md:w-auto justify-center">
-            {onJumpToInquiry ? (
-              <button
-                type="button"
-                onClick={onJumpToInquiry}
-                className="flex-1 md:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold shadow-sm transition-colors cursor-pointer"
-              >
-                <Cpu className="w-4 h-4 text-orange-400" />
-                <span>Hızlı Beyin / Şase Sorgula</span>
-              </button>
-            ) : (
-              <Link
-                href="/#hizli-talep"
-                className="flex-1 md:flex-initial inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold shadow-sm transition-colors"
-              >
-                <Cpu className="w-4 h-4 text-orange-400" />
-                <span>Hızlı Beyin / Şase Sorgula</span>
-              </Link>
-            )}
-
-            {onJumpToCatalog ? (
-              <button
-                type="button"
-                onClick={onJumpToCatalog}
-                className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-navy-900 text-sm font-semibold transition-colors cursor-pointer"
-              >
-                <Search className="w-4 h-4 text-orange-500" />
-                <span className="hidden sm:inline">Katalog Ara</span>
-              </button>
-            ) : (
-              <Link
-                href="/#katalog"
-                className="inline-flex items-center justify-center gap-2 px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-navy-900 text-sm font-semibold transition-colors"
-              >
-                <Search className="w-4 h-4 text-orange-500" />
-                <span className="hidden sm:inline">Katalog Ara</span>
-              </Link>
-            )}
           </div>
 
           {/* Right: Güvenli Alışveriş Orange Shield Badge */}

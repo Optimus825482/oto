@@ -36,8 +36,72 @@ const SPECIALTY_BRAND_OPTIONS = [
   "Peugeot/Citroën",
   "Hyundai/Kia",
   "Toyota/Honda",
-  "Ağır Vasıta",
 ];
+
+const VEHICLE_TYPE_OPTIONS = [
+  "Binek",
+  "Hafif Ticari",
+  "Ticari",
+  "Ağır Vasıta",
+  "İş Makinesi",
+];
+
+function CheckboxGroup({
+  title,
+  options,
+  selected,
+  onChange,
+}: {
+  title: string;
+  options: string[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const allSelected = selected.length === options.length;
+
+  return (
+    <fieldset>
+      <legend className="sr-only">{title}</legend>
+      <div className="flex items-center justify-between gap-3 mb-2">
+        <span aria-hidden="true" className="block text-xs font-bold text-navy-900 uppercase tracking-wide">
+          {title}
+        </span>
+        <button
+          type="button"
+          onClick={() => onChange(allSelected ? [] : [...options])}
+          className="shrink-0 rounded-lg px-2.5 py-1.5 text-xs font-bold text-orange-600 hover:bg-orange-50 active:scale-[0.97] transition-transform duration-150 cursor-pointer"
+        >
+          {allSelected ? "Seçimi Temizle" : "Tümünü Seç"}
+        </button>
+      </div>
+      <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+        {options.map((option) => {
+          const checked = selected.includes(option);
+          return (
+            <label
+              key={option}
+              className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
+                checked
+                  ? "border-orange-500 bg-orange-50 text-navy-900 ring-1 ring-orange-500/30"
+                  : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={checked}
+                onChange={() =>
+                  onChange(checked ? selected.filter((v) => v !== option) : [...selected, option])
+                }
+                className="accent-orange-500 w-4 h-4 rounded shrink-0"
+              />
+              <span>{option}</span>
+            </label>
+          );
+        })}
+      </div>
+    </fieldset>
+  );
+}
 
 const MONTHLY_STOCK_OPTIONS = [
   { value: "10-50", label: "10 - 50 Adet / Ay" },
@@ -52,6 +116,7 @@ export default function SupplierApplicationPage() {
   const [email, setEmail] = useState("");
   const [city, setCity] = useState("");
   const [district, setDistrict] = useState("");
+  const [vehicleTypes, setVehicleTypes] = useState<string[]>([]);
   const [specialtyBrands, setSpecialtyBrands] = useState<string[]>([]);
   const [monthlyStock, setMonthlyStock] = useState("10-50");
   const [note, setNote] = useState("");
@@ -59,12 +124,6 @@ export default function SupplierApplicationPage() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState(false);
-
-  function toggleBrand(brand: string) {
-    setSpecialtyBrands((prev) =>
-      prev.includes(brand) ? prev.filter((b) => b !== brand) : [...prev, brand]
-    );
-  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -99,6 +158,7 @@ export default function SupplierApplicationPage() {
           email: email.trim() || undefined,
           city: city.trim(),
           district: district.trim() || undefined,
+          vehicleTypes,
           specialtyBrands,
           monthlyStock,
           note: note.trim() || undefined,
@@ -315,35 +375,19 @@ export default function SupplierApplicationPage() {
                   </div>
                 </div>
 
-                {/* Specialty Brands */}
-                <div>
-                  <span className="block text-xs font-bold text-navy-900 uppercase tracking-wide mb-2">
-                    Uzmanlık Markaları (Çoklu Seçim)
-                  </span>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                    {SPECIALTY_BRAND_OPTIONS.map((brand) => {
-                      const checked = specialtyBrands.includes(brand);
-                      return (
-                        <label
-                          key={brand}
-                          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold cursor-pointer transition-all ${
-                            checked
-                              ? "border-orange-500 bg-orange-50 text-navy-900 ring-1 ring-orange-500/30"
-                              : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
-                          }`}
-                        >
-                          <input
-                            type="checkbox"
-                            checked={checked}
-                            onChange={() => toggleBrand(brand)}
-                            className="accent-orange-500 w-4 h-4 rounded"
-                          />
-                          <span>{brand}</span>
-                        </label>
-                      );
-                    })}
-                  </div>
-                </div>
+                <CheckboxGroup
+                  title="Araç Tipi (Çoklu Seçim)"
+                  options={VEHICLE_TYPE_OPTIONS}
+                  selected={vehicleTypes}
+                  onChange={setVehicleTypes}
+                />
+
+                <CheckboxGroup
+                  title="Uzmanlık Markaları (Çoklu Seçim)"
+                  options={SPECIALTY_BRAND_OPTIONS}
+                  selected={specialtyBrands}
+                  onChange={setSpecialtyBrands}
+                />
 
                 {/* Monthly Stock */}
                 <div>
