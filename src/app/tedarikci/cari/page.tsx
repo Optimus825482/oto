@@ -55,6 +55,9 @@ export default function TedarikciCariPage() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [typeFilter, setTypeFilter] = useState("ALL");
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [query, setQuery] = useState("");
 
   const loadLedger = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
@@ -87,6 +90,13 @@ export default function TedarikciCariPage() {
   useEffect(() => {
     loadLedger(false);
   }, [loadLedger]);
+
+  const visibleEntries = entries.filter((e) => {
+    if (typeFilter !== "ALL" && e.type !== typeFilter) return false;
+    if (statusFilter !== "ALL" && e.status !== statusFilter) return false;
+    const q = query.trim().toLowerCase();
+    return !q || e.description.toLowerCase().includes(q);
+  });
 
   return (
     <div className="space-y-6">
@@ -239,9 +249,26 @@ export default function TedarikciCariPage() {
                 Cari Hesap Hareketleri
               </h2>
               <span className="text-xs font-medium text-slate-500">
-                Toplam {entries.length} kayıt
+                Toplam {visibleEntries.length} / {entries.length} kayıt
               </span>
             </div>
+
+            {entries.length > 0 && (
+              <div className="px-5 py-3 border-b border-slate-100 flex flex-col sm:flex-row gap-2">
+                <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="ALL">Tüm işlem tipleri</option>
+                  {Object.entries(ENTRY_TYPE_LABELS).map(([k, v]) => (
+                    <option key={k} value={k}>{v}</option>
+                  ))}
+                </select>
+                <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
+                  <option value="ALL">Tüm durumlar</option>
+                  <option value="PENDING">Bekleyen</option>
+                  <option value="SETTLED">Ödenen</option>
+                </select>
+                <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Açıklamada ara" className="sm:flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-orange-500" />
+              </div>
+            )}
 
             {entries.length === 0 ? (
               <div className="p-10 text-center text-sm text-slate-500">
@@ -261,7 +288,7 @@ export default function TedarikciCariPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
-                    {entries.map((entry) => {
+                    {visibleEntries.map((entry) => {
                       const isPositive = entry.amount >= 0;
                       const formattedAmount = `${
                         isPositive ? "+" : "-"

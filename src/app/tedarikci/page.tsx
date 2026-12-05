@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -103,6 +104,21 @@ export default function TedarikciRfqPage() {
   useEffect(() => {
     loadData(false);
   }, [loadData]);
+  useLiveRefresh(() => loadData(true));
+
+  const [tab, setTab] = useState<"pending" | "offered" | "all">("pending");
+  const [query, setQuery] = useState("");
+  const pendingCount = rfqs.filter((r) => !r.myOffer).length;
+  const offeredCount = rfqs.length - pendingCount;
+  const q = query.trim().toLowerCase();
+  const visibleRfqs = rfqs.filter((r) => {
+    if (tab === "pending" && r.myOffer) return false;
+    if (tab === "offered" && !r.myOffer) return false;
+    if (!q) return true;
+    return [r.code, r.partCode, r.brand, r.vin]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
+  });
 
   return (
     <div className="space-y-6">
@@ -227,6 +243,39 @@ export default function TedarikciRfqPage() {
         </div>
       )}
 
+      {/* Filtre & Arama */}
+      {!loading && rfqs.length > 0 && (
+        <div className="flex flex-col sm:flex-row sm:items-center gap-3">
+          <div className="flex items-center gap-1.5 overflow-x-auto">
+            {([
+              ["pending", `Teklif Bekleyen (${pendingCount})`],
+              ["offered", `Teklif Verdiklerim (${offeredCount})`],
+              ["all", `Tümü (${rfqs.length})`],
+            ] as const).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
+                  tab === key
+                    ? "bg-navy-900 text-white"
+                    : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Talep no, OEM, marka veya şase ara"
+            className="sm:ml-auto w-full sm:w-72 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+          />
+        </div>
+      )}
+
       {/* Yükleniyor */}
       {loading ? (
         <div className="rounded-2xl bg-white border border-slate-200 p-12 flex flex-col items-center justify-center gap-3">
@@ -246,9 +295,13 @@ export default function TedarikciRfqPage() {
             listelenecektir.
           </p>
         </div>
+      ) : visibleRfqs.length === 0 ? (
+        <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500">
+          Bu filtreyle eşleşen talep yok.
+        </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {rfqs.map((rfq) => {
+          {visibleRfqs.map((rfq) => {
             const categoryLabel =
               PART_CATEGORIES.find((c) => c.code === rfq.category)?.label ||
               rfq.category;

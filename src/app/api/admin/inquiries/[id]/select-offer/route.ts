@@ -1,3 +1,4 @@
+import { publishChange } from "@/lib/events";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { z } from "zod";
@@ -104,6 +105,7 @@ export async function POST(
     relatedInquiryId: inquiry.id,
   });
 
+  publishChange();
   return NextResponse.json({
     inquiry: updatedInquiry,
     pricing,

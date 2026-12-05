@@ -5,9 +5,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowRight,
-  Cpu,
   PackageSearch,
-  LogIn,
   CheckCircle2,
   Lock,
 } from "lucide-react";
@@ -74,7 +72,7 @@ function StorefrontContent() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50 pb-20 md:pb-0">
+    <div className="min-h-screen flex flex-col bg-slate-50">
       <Header
         activeCategory={activeCategory}
         onSelectCategory={handleSelectCategory}
@@ -159,32 +157,6 @@ function StorefrontContent() {
 
       {/* Corporate Footer */}
       <Footer />
-
-      {/* Mobile Sticky Bottom Bar */}
-      <div className="md:hidden fixed bottom-0 inset-x-0 z-50 bg-white/95 backdrop-blur border-t border-slate-200 px-3 py-2 flex items-center justify-around gap-2 shadow-lg">
-        <button
-          type="button"
-          onClick={() => scrollToElement("hizli-talep")}
-          className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl bg-navy-900 text-white text-[11px] font-bold cursor-pointer"
-        >
-          <Cpu className="w-4 h-4 text-orange-400" />
-          <span>Hızlı Talep</span>
-        </button>
-        <Link
-          href="/takip"
-          className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl bg-orange-50 text-orange-700 border border-orange-200 text-[11px] font-bold"
-        >
-          <PackageSearch className="w-4 h-4 text-orange-500" />
-          <span>Sipariş Takip</span>
-        </Link>
-        <Link
-          href="/giris"
-          className="flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl bg-slate-100 text-navy-900 text-[11px] font-bold"
-        >
-          <LogIn className="w-4 h-4 text-slate-600" />
-          <span>Giriş</span>
-        </Link>
-      </div>
     </div>
   );
 }

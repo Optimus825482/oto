@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -138,6 +139,7 @@ export default function AdminDashboardPage() {
   useEffect(() => {
     loadData(false);
   }, [loadData]);
+  useLiveRefresh(() => loadData(true));
 
   const filteredInquiries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

@@ -1,3 +1,4 @@
+import { publishChange } from "@/lib/events";
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -55,6 +56,7 @@ export async function POST(
     relatedInquiryId: inquiry.id,
   });
 
+  publishChange();
   return NextResponse.json({
     inquiry: updatedInquiry,
     notifiedSupplierCount: targetSuppliers.length,

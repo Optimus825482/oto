@@ -1,3 +1,4 @@
+import { publishChange } from "@/lib/events";
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { PartCategory, type Prisma } from "@prisma/client";
@@ -115,6 +116,7 @@ export async function POST(req: Request) {
     console.error("Inquiry notification log failed:", err);
   }
 
+  publishChange();
   return NextResponse.json(
     {
       inquiry: {

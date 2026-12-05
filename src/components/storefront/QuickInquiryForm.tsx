@@ -353,7 +353,7 @@ export function QuickInquiryForm({
               className="text-xs font-bold text-navy-900 uppercase tracking-wide flex items-center gap-1.5"
             >
               <CarFront className="w-4 h-4 text-orange-500" />
-              <span>17 Haneli Şase No (VIN — Opsiyonel)</span>
+              <span>17 Haneli Şase No (VIN) — veya aşağıya OEM no</span>
             </label>
             <span className="text-[11px] font-medium text-slate-500">
               {vin.trim().length}/17 karakter
@@ -546,7 +546,7 @@ export function QuickInquiryForm({
               htmlFor="inquiry-partcode"
               className="block text-xs font-bold text-navy-900 uppercase tracking-wide mb-1.5"
             >
-              Aradığınız Beyin Numarası / Ürün Adı
+              Beyin / OEM Numarası <span className="font-medium normal-case text-slate-500">(şase veya OEM — biri yeterli)</span>
             </label>
             <div className="relative">
               <Cpu className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
