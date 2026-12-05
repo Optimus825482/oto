@@ -171,7 +171,7 @@ export default function TedarikciSiparislerPage() {
       <div className="no-print flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">
-            Siparişler & Kargo
+            Siparişler
           </h1>
           <p className="text-sm text-slate-600 mt-1">
             Onaylanan ve ödemesi güvence hesabına alınan siparişlerinizi

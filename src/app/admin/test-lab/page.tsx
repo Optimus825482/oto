@@ -255,12 +255,8 @@ export default function TestLabPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
             <FlaskConical className="w-6 h-6 text-orange-500" />
-            <span>Merkezi Test Laboratuvarı (QC Bench)</span>
+            <span>Test Lab</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Tedarikçiden merkeze ulaşan beyinleri tezgâh testinden geçirin,
-            hologram mühürleyin ve QR Test Sertifikası üretin.
-          </p>
         </div>
         <button
           type="button"

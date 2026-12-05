@@ -29,17 +29,17 @@ interface SessionUser {
 const NAV_ITEMS = [
   {
     href: "/tedarikci",
-    label: "Gelen Talepler (RFQ)",
+    label: "Talepler",
     icon: Inbox,
   },
   {
     href: "/tedarikci/siparisler",
-    label: "Siparişler & Kargo",
+    label: "Siparişler",
     icon: PackageCheck,
   },
   {
     href: "/tedarikci/cari",
-    label: "Cari Hesap & Hakediş",
+    label: "Hesabım",
     icon: Wallet,
   },
 ];
@@ -125,10 +125,6 @@ export default function SupplierShell({ children }: { children: ReactNode }) {
             </div>
           </Link>
 
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 px-3 py-1 text-xs font-semibold text-emerald-300">
-            <Lock className="w-3.5 h-3.5" />
-            <span>Kapalı Tedarikçi Ağı</span>
-          </div>
         </div>
 
         <nav className="flex-1 p-4 space-y-1.5">
@@ -201,10 +197,6 @@ export default function SupplierShell({ children }: { children: ReactNode }) {
             <div className="min-w-0">
               <span className="block text-sm font-bold truncate">
                 Tedarikçi Portalı
-              </span>
-              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-emerald-300">
-                <Lock className="w-2.5 h-2.5" />
-                Kapalı Tedarikçi Ağı
               </span>
             </div>
           </Link>

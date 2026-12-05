@@ -1,132 +1,32 @@
 "use client";
 
-import React, { Suspense, useEffect, useState } from "react";
-import Link from "next/link";
+import React, { Suspense } from "react";
 import { useSearchParams } from "next/navigation";
-import {
-  ArrowRight,
-  PackageSearch,
-  CheckCircle2,
-  Lock,
-} from "lucide-react";
 import { Header } from "@/components/storefront/Header";
 import { QuickInquiryForm } from "@/components/storefront/QuickInquiryForm";
 import { HowItWorksSection } from "@/components/storefront/HowItWorksSection";
 import { Footer } from "@/components/storefront/Footer";
 
-const EIGHT_STEP_HIGHLIGHTS = [
-  "1. Beyin / Şase Sorgusu",
-  "2. Onaylı Ağa Yayın",
-  "3. Gizli Teklif Toplama",
-  "4. SMS ile Tek Fiyat",
-  "5. Güvence Hesabı Ödemesi",
-  "6. Merkeze Kargo Sevki",
-  "7. Tezgâh Testi & E-Fatura",
-  "8. Tek Tip Kargo & Teslimat",
-];
-
 function StorefrontContent() {
-  const searchParams = useSearchParams();
-  const initialCat = searchParams.get("category")?.toUpperCase() || "ALL";
-
-  const [activeCategory, setActiveCategory] = useState<string>(initialCat);
-  const [prefillNonce, setPrefillNonce] = useState<number>(0);
-
-  useEffect(() => {
-    const cat = searchParams.get("category")?.toUpperCase();
-    if (cat) {
-      setActiveCategory(cat);
-    }
-  }, [searchParams]);
-
-  function scrollToElement(id: string) {
-    const el = document.getElementById(id);
-    if (el) {
-      el.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }
-
-  // Kategori seçimi sorgu formundaki kategoriyi doldurur.
-  function handleSelectCategory(code: string) {
-    setActiveCategory(code);
-    setPrefillNonce((n) => n + 1);
-    scrollToElement("hizli-talep");
-  }
+  const category = useSearchParams().get("category")?.toUpperCase() || "ALL";
 
   return (
     <div className="min-h-screen flex flex-col bg-slate-50">
-      <Header
-        activeCategory={activeCategory}
-        onSelectCategory={handleSelectCategory}
-      />
-
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-10">
-        {/* Hero: Quick Inquiry Form + Trust Highlights */}
-        <section className="space-y-5">
-          <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-            <div className="space-y-2 max-w-3xl">
-              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-navy-900/5 border border-navy-900/10 text-navy-900 text-xs font-bold">
-                <Lock className="w-3.5 h-3.5 text-orange-500" />
-                <span>
-                  Merkezi Tedarik • Test Garantili • Faturalı Oto Beyin Pazarı
-                </span>
-              </div>
-              <h1 className="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-navy-900 tracking-tight leading-tight">
-                Aracınız İçin Doğru Beyni{" "}
-                <span className="text-orange-500">Test Onaylı</span> ve{" "}
-                <span className="text-emerald-600">14 Gün Garantili</span>{" "}
-                Tedarik Edin
-              </h1>
-            </div>
-
-            <Link
-              href="/takip/OBP-202603"
-              className="inline-flex items-center gap-2 self-start lg:self-auto px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:border-orange-400 text-xs font-bold text-navy-900 shadow-xs transition-colors"
-            >
-              <PackageSearch className="w-4 h-4 text-orange-500" />
-              <span>Örnek Canlı Takip: OBP-202603</span>
-              <ArrowRight className="w-3.5 h-3.5 text-slate-400" />
-            </Link>
+      <Header />
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-8 sm:py-14 space-y-12">
+        <section className="space-y-6">
+          <div className="text-center space-y-2">
+            <h1 className="text-2xl sm:text-4xl font-extrabold text-navy-900 tracking-tight text-balance">
+              Aracınızın beynini bulalım
+            </h1>
+            <p className="text-sm sm:text-base text-slate-600 text-balance">
+              Parça numarasını ve telefonunuzu yazın; test edilmiş parçanın fiyatını SMS ile gönderelim.
+            </p>
           </div>
-
-          {/* Quick Inquiry Card */}
-          <QuickInquiryForm
-            prefillCategory={activeCategory}
-            prefillNonce={prefillNonce}
-          />
-
-          {/* 8-Step Highlights Strip */}
-          <div className="bg-navy-900 rounded-2xl p-4 sm:p-5 text-white shadow-sm">
-            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <div className="flex items-center gap-2 text-xs sm:text-sm font-bold text-orange-400">
-                <CheckCircle2 className="w-4 h-4" />
-                <span>Uçtan Uca 8 Adım Güvenli Tedarik &amp; Laboratuvar Süreci</span>
-              </div>
-              <Link
-                href="/takip"
-                className="text-xs font-semibold text-slate-300 hover:text-white underline underline-offset-4"
-              >
-                Siparişimi Takip Et →
-              </Link>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2">
-              {EIGHT_STEP_HIGHLIGHTS.map((item) => (
-                <div
-                  key={item}
-                  className="bg-navy-800/80 border border-navy-700/80 rounded-xl px-2.5 py-2 text-[11px] font-semibold text-slate-100 flex items-center"
-                >
-                  {item}
-                </div>
-              ))}
-            </div>
-          </div>
+          <QuickInquiryForm prefillCategory={category} prefillNonce={category === "ALL" ? 0 : 1} />
         </section>
-
-        {/* How It Works, Standards & Dynamic Value-Add Services */}
         <HowItWorksSection />
       </main>
-
-      {/* Corporate Footer */}
       <Footer />
     </div>
   );

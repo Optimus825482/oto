@@ -711,13 +711,8 @@ export default function AdminArchivePage() {
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
             <Database className="w-6 h-6 text-orange-500" />
-            <span>OEM &amp; Beyin Arşivi</span>
+            <span>Parça Arşivi</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Sistemde toplam{" "}
-            <span className="font-bold text-navy-900">{stats.totalAll}</span>{" "}
-            doğrulanmış OEM parça, HW/SW kodu ve çapraz referans kaydı bulunuyor.
-          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

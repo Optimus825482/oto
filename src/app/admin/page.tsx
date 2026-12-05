@@ -6,14 +6,10 @@ import Link from "next/link";
 import {
   Activity,
   Bell,
-  Clock,
   FlaskConical,
-  Inbox,
   MessageSquare,
   RefreshCw,
   Search,
-  TrendingUp,
-  Wallet,
 } from "lucide-react";
 import RfqComparePanel, {
   AdminInquiry,
@@ -180,11 +176,10 @@ export default function AdminDashboardPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900">
-            Operasyon &amp; Toplu RFQ Merkezi
+            Talepler
           </h1>
           <p className="text-sm text-slate-500 mt-1">
-            Müşteri taleplerini tedarik ağına yayınlayın, gelen teklifleri
-            marjlayıp tek tıkla SMS teklifi gönderin.
+            Talebi seçin, tedarikçilere sorun veya fiyat gönderin.
           </p>
         </div>
         <button
@@ -202,88 +197,24 @@ export default function AdminDashboardPage() {
         </button>
       </div>
 
-      {/* KPI Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Toplam Talep
-            </p>
-            <div className="w-8 h-8 rounded-xl bg-navy-900/5 text-navy-900 flex items-center justify-center">
-              <Inbox className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-extrabold text-navy-900 mt-2">
-            {kpis ? kpis.totalInquiries : "—"}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">
-            Aktif sipariş: {kpis?.activeOrders ?? 0}
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Yeni / Bekleyen
-            </p>
-            <div className="w-8 h-8 rounded-xl bg-orange-500/10 text-orange-600 flex items-center justify-center">
-              <Clock className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-extrabold text-orange-600 mt-2">
+      <section className="grid grid-cols-3 gap-3">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+          <p className="text-xs font-semibold text-slate-500">Bekleyen talep</p>
+          <p className="text-xl sm:text-2xl font-extrabold tabular-nums text-orange-600 mt-1">
             {kpis ? kpis.newInquiries + kpis.awaitingQuotes : "—"}
           </p>
-          <p className="text-xs text-slate-400 mt-1">
-            {kpis?.newInquiries ?? 0} yeni • {kpis?.awaitingQuotes ?? 0} RFQ
-            sürecinde
+        </div>
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+          <p className="text-xs font-semibold text-slate-500">Aktif sipariş</p>
+          <p className="text-xl sm:text-2xl font-extrabold tabular-nums text-navy-900 mt-1">
+            {kpis ? kpis.activeOrders : "—"}
           </p>
         </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Test Laboratuvarında
-            </p>
-            <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center">
-              <FlaskConical className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-extrabold text-navy-900 mt-2">
-            {kpis ? kpis.inTestLab : "—"}
-          </p>
-          <p className="text-xs text-emerald-600 font-medium mt-1">
-            {kpis?.passedTests ?? 0} onaylı test sertifikası
-          </p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Toplam Ciro
-            </p>
-            <div className="w-8 h-8 rounded-xl bg-navy-900/5 text-navy-900 flex items-center justify-center">
-              <Wallet className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-extrabold text-navy-900 mt-2">
-            {kpis ? formatTRY(kpis.totalRevenue) : "—"}
-          </p>
-          <p className="text-xs text-slate-400 mt-1">Güvence &amp; sipariş toplamı</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-emerald-200 p-4 shadow-xs">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-semibold text-emerald-700 uppercase tracking-wider">
-              Net Kâr
-            </p>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4" />
-            </div>
-          </div>
-          <p className="text-2xl font-extrabold text-emerald-600 mt-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-3 sm:p-4">
+          <p className="text-xs font-semibold text-slate-500">Net kâr</p>
+          <p className="text-xl sm:text-2xl font-extrabold tabular-nums text-emerald-600 mt-1">
             {kpis ? formatTRY(kpis.totalNetProfit) : "—"}
           </p>
-          <p className="text-xs text-slate-400 mt-1">Kargo maliyeti düşülmüş</p>
         </div>
       </section>
 
@@ -300,7 +231,7 @@ export default function AdminDashboardPage() {
             Test Teknisyeni Görünümü
           </h2>
           <p className="text-sm text-slate-500 mt-1 max-w-md mx-auto">
-            RFQ fiyatlama kuyruğu Operatör ve Yönetici yetkisine açıktır.
+            Talepleri yalnızca operatör ve yönetici görebilir.
             Tezgâh test işlemleriniz için Test Laboratuvarı ekranına geçebilirsiniz.
           </p>
           <Link
@@ -320,7 +251,7 @@ export default function AdminDashboardPage() {
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-base font-bold text-navy-900 flex items-center gap-2">
                   <Activity className="w-4 h-4 text-orange-500" />
-                  <span>Talep Kuyruğu ({filteredInquiries.length})</span>
+                  <span>Gelen talepler ({filteredInquiries.length})</span>
                 </h2>
               </div>
 

@@ -303,11 +303,8 @@ export default function AdminSettingsPage() {
             <span>Platform Yönetimi &amp; Strateji</span>
           </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-navy-950">
-            Sistem Ayarları &amp; Başvurular
+            Ayarlar ve Başvurular
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Yüksek kârlı gelir modüllerini tek tıkla açıp kapatın, yönetici sunumlarına erişin ve gelen başvuruları yönetin.
-          </p>
         </div>
       </div>
 
