@@ -16,7 +16,8 @@ RUN npx prisma generate
 RUN npm run build
 RUN mkdir -p prisma/dist \
   && npx esbuild prisma/seed.ts --bundle --platform=node --external:@prisma/client --outfile=prisma/dist/seed.cjs \
-  && npx esbuild prisma/import-archive.ts --bundle --platform=node --external:@prisma/client --outfile=prisma/dist/import-archive.cjs
+  && npx esbuild prisma/import-archive.ts --bundle --platform=node --external:@prisma/client --outfile=prisma/dist/import-archive.cjs \
+  && npx esbuild prisma/import-beyin-csv.ts --bundle --platform=node --external:@prisma/client --outfile=prisma/dist/import-beyin.cjs
 
 FROM base AS runner
 WORKDIR /app

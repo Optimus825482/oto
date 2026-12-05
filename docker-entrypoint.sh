@@ -20,5 +20,8 @@ node prisma/dist/seed.cjs
 echo "[OtoBeyinPazari] 584+ gerçek OEM/ECU arşivi senkronize ediliyor..."
 node prisma/dist/import-archive.cjs
 
+echo "[OtoBeyinPazari] Beyin kataloğu (CSV) senkronize ediliyor..."
+node prisma/dist/import-beyin.cjs
+
 echo "[OtoBeyinPazari] Next.js sunucusu başlatılıyor..."
 exec node server.js
