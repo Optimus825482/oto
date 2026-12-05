@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
@@ -91,6 +92,19 @@ export default function TedarikciSiparislerPage() {
   useEffect(() => {
     loadOrders(false);
   }, [loadOrders]);
+  useLiveRefresh(() => loadOrders(true));
+
+  const [statusFilter, setStatusFilter] = useState("ALL");
+  const [query, setQuery] = useState("");
+  const statusOptions = Array.from(new Set(orders.map((o) => o.status)));
+  const q = query.trim().toLowerCase();
+  const visibleOrders = orders.filter((o) => {
+    if (statusFilter !== "ALL" && o.status !== statusFilter) return false;
+    if (!q) return true;
+    return [o.orderNo, o.inquiry?.code, o.inquiry?.partCode, o.inquiry?.brand, o.inquiry?.vin, o.inboundTrackingNo]
+      .filter(Boolean)
+      .some((v) => String(v).toLowerCase().includes(q));
+  });
 
   useEffect(() => {
     function handleAfterPrint() {
@@ -204,7 +218,33 @@ export default function TedarikciSiparislerPage() {
         </div>
       ) : (
         <div className="space-y-5">
-          {orders.map((order) => {
+          <div className="flex flex-col sm:flex-row gap-3">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm"
+            >
+              <option value="ALL">Tüm durumlar ({orders.length})</option>
+              {statusOptions.map((st) => (
+                <option key={st} value={st}>
+                  {INQUIRY_STATUS_LABELS[st] || st} ({orders.filter((o) => o.status === st).length})
+                </option>
+              ))}
+            </select>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Sipariş no, OEM, marka, şase veya takip no ara"
+              className="sm:flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+            />
+          </div>
+          {visibleOrders.length === 0 && (
+            <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500">
+              Bu filtreyle eşleşen sipariş yok.
+            </div>
+          )}
+          {visibleOrders.map((order) => {
             const categoryLabel = order.inquiry
               ? PART_CATEGORIES.find((c) => c.code === order.inquiry?.category)
                   ?.label || order.inquiry.category

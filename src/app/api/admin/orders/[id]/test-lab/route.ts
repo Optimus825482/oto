@@ -1,3 +1,4 @@
+import { publishChange } from "@/lib/events";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
@@ -160,5 +161,6 @@ export async function POST(
     });
   }
 
+  publishChange();
   return NextResponse.json({ testRecord, orderStatus, autoLearnedPart });
 }

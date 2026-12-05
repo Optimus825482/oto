@@ -1,5 +1,6 @@
 "use client";
 
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -67,8 +68,8 @@ export default function AdminOrdersPage() {
     text: string;
   } | null>(null);
 
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
+  const loadOrders = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const res = await fetch("/api/admin/orders", { cache: "no-store" });
       if (res.ok) {
@@ -83,6 +84,7 @@ export default function AdminOrdersPage() {
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
+  useLiveRefresh(() => loadOrders(true));
 
   const filteredOrders = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -178,7 +180,7 @@ export default function AdminOrdersPage() {
 
         <button
           type="button"
-          onClick={loadOrders}
+          onClick={() => loadOrders()}
           className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-navy-900 text-sm font-semibold shadow-xs cursor-pointer"
         >
           <RefreshCw
