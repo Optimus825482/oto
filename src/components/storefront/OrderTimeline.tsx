@@ -141,28 +141,10 @@ export function OrderTimeline({ status }: OrderTimelineProps) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <h2 className="text-lg font-extrabold text-navy-900">
-            Canlı 8 Adım Sipariş &amp; Test Süreci
+            Sipariş durumu
           </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            Her parça size ulaşmadan önce OtoBeyinPazari merkez laboratuvarında
-            sağlamlık testinden geçer.
-          </p>
         </div>
 
-        <div className="flex items-center gap-3 text-[11px] font-semibold">
-          <span className="inline-flex items-center gap-1 text-emerald-700">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-            Tamamlandı
-          </span>
-          <span className="inline-flex items-center gap-1 text-orange-600">
-            <span className="w-2.5 h-2.5 rounded-full bg-orange-500 animate-pulse" />
-            Aktif Aşama
-          </span>
-          <span className="inline-flex items-center gap-1 text-slate-400">
-            <span className="w-2.5 h-2.5 rounded-full bg-slate-200" />
-            Bekliyor
-          </span>
-        </div>
       </div>
 
       {isFailed && (
@@ -170,11 +152,10 @@ export function OrderTimeline({ status }: OrderTimelineProps) {
           <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
           <div className="text-sm">
             <div className="font-bold">
-              Laboratuvar Kalite Kalkanı Devreye Girdi
+              Parça testten geçemedi
             </div>
             <p className="text-rose-800 mt-0.5">
-              Testte arıza tespit edildi, size gönderilmeden yeni parça tedarik
-              ediliyor. Ödemeniz güvence hesabında korunmaktadır.
+              Size gönderilmeden yenisi tedarik ediliyor.
             </p>
           </div>
         </div>
@@ -222,19 +203,6 @@ export function OrderTimeline({ status }: OrderTimelineProps) {
                   )}
                 </div>
 
-                <span
-                  className={`text-[11px] font-extrabold px-2 py-0.5 rounded-full ${
-                    state === "completed"
-                      ? "bg-emerald-100 text-emerald-800"
-                      : state === "active"
-                        ? "bg-orange-500 text-white"
-                        : state === "failed"
-                          ? "bg-rose-600 text-white"
-                          : "bg-slate-200/80 text-slate-500"
-                  }`}
-                >
-                  Adım {step.stepNumber}/8
-                </span>
               </div>
 
               <h3

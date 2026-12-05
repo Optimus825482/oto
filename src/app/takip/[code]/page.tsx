@@ -310,10 +310,6 @@ export default function TrackingDetailPage() {
                     <Truck className="w-6 h-6" />
                   </div>
                   <div className="space-y-1">
-                    <div className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 uppercase">
-                      <PackageCheck className="w-4 h-4" />
-                      <span>Tek Tip Anti-Statik Merkez Kargo Sevki</span>
-                    </div>
                     <h3 className="text-base sm:text-lg font-extrabold text-navy-900">
                       Kargo Kodu:{" "}
                       <span className="font-mono text-orange-600">
@@ -324,8 +320,7 @@ export default function TrackingDetailPage() {
                       Takip Numarası:{" "}
                       <strong className="font-mono text-navy-900">
                         {data.order.outboundTrackingNo || "-"}
-                      </strong>{" "}
-                      • ESD korumalı kutu ve hologram mühürlü olarak gönderildi.
+                      </strong>
                     </p>
                   </div>
                 </div>

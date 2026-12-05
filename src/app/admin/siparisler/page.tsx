@@ -52,10 +52,10 @@ interface AdminOrderRow {
 }
 
 const PAYMENT_STATUS_LABELS: Record<string, string> = {
-  PENDING: "Ödeme Bekleniyor",
-  ESCROW_HELD: "Güvence Hesabında (ESCROW_HELD)",
-  RELEASED: "Serbest Bırakıldı",
-  REFUNDED: "İade Edildi",
+  PENDING: "Ödeme bekliyor",
+  ESCROW_HELD: "Ödendi",
+  RELEASED: "Tedarikçiye aktarıldı",
+  REFUNDED: "İade edildi",
 };
 
 export default function AdminOrdersPage() {
@@ -312,7 +312,7 @@ export default function AdminOrdersPage() {
                           }`}
                         >
                           <ShieldCheck className="w-3 h-3" />
-                          {order.paymentStatus}
+                          {PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus}
                         </span>
                         <p className="text-[11px] text-slate-500">
                           {INQUIRY_STATUS_LABELS[order.status] || order.status}
@@ -437,7 +437,7 @@ export default function AdminOrdersPage() {
                         {order.orderNo}
                       </span>
                       <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                        {order.paymentStatus}
+                        {PAYMENT_STATUS_LABELS[order.paymentStatus] || order.paymentStatus}
                       </span>
                     </div>
                     <p className="text-sm font-bold text-slate-900 mt-1">

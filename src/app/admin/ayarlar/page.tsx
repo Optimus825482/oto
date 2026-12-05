@@ -298,10 +298,6 @@ export default function AdminSettingsPage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-navy-950/5 text-navy-900 text-xs font-semibold mb-2">
-            <Settings className="w-3.5 h-3.5 text-orange-500" />
-            <span>Platform Yönetimi &amp; Strateji</span>
-          </div>
           <h1 className="text-2xl sm:text-3xl font-bold text-navy-950">
             Ayarlar ve Başvurular
           </h1>
@@ -313,10 +309,10 @@ export default function AdminSettingsPage() {
         <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/70">
           <div>
             <h2 className="text-lg font-bold text-navy-950">
-              Yüksek Kârlı Modüller (Feature Flags — Aktif / Pasif)
+              Ek Hizmetler
             </h2>
             <p className="text-xs text-slate-600 mt-0.5">
-              Değişiklikler anında müşteri vitrini, teklif ödeme ekranı ve B2B başvuru akışlarına yansır.
+              Açıp kapattığınız hizmetler siteye hemen yansır.
             </p>
           </div>
           {userRole && !isAdmin && (
@@ -554,15 +550,10 @@ export default function AdminSettingsPage() {
       </section>
 
       {/* Section 2: Presentations & Strategy Docs */}
-      <section className="space-y-3">
-        <div>
-          <h2 className="text-lg font-bold text-navy-950">
-            Sunumlar &amp; Strateji Dokümanları (Sadece Admin Erişimli)
-          </h2>
-          <p className="text-xs text-slate-600 mt-0.5">
-            Yatırımcı, yönetim kurulu ve iş ortağı görüşmeleri için hazırlanan interaktif sunumlar.
-          </p>
-        </div>
+      <details className="space-y-3">
+        <summary className="cursor-pointer text-sm font-bold text-navy-950">
+          Sunumlar ve strateji dokümanları
+        </summary>
 
         <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
           <a
@@ -645,18 +636,15 @@ export default function AdminSettingsPage() {
             <ExternalLink className="w-5 h-5 text-slate-400 group-hover:text-emerald-300 shrink-0 mt-1" />
           </a>
         </div>
-      </section>
+      </details>
 
       {/* Section 3: Supplier & B2B Applications */}
       <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 bg-slate-50/70">
           <div>
             <h2 className="text-lg font-bold text-navy-950">
-              Gelen Tedarikçi &amp; B2B Servis Başvuruları
+              Başvurular
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              Vitrin üzerinden gelen çıkma/beyin tedarikçisi ve özel servis B2B başvurularını inceleyip onaylayın.
-            </p>
           </div>
           <button
             type="button"

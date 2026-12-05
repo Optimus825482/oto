@@ -368,11 +368,11 @@ export default function RfqComparePanel({
         {!isLockedToOrder && (
           <form
             onSubmit={handleSendDirectPrice}
-            className={`rounded-2xl border p-4 flex flex-col sm:flex-row sm:items-end justify-between gap-3 ${
+            className={`rounded-2xl border p-4 flex flex-wrap items-end justify-between gap-3 ${
               inquiry.stock ? "bg-emerald-50 border-emerald-200" : "bg-slate-50 border-slate-200"
             }`}
           >
-            <div>
+            <div className="min-w-48 flex-1">
               <p className="text-sm font-bold text-navy-900">
                 {inquiry.stock
                   ? `Stokta var: ${inquiry.stock.quantity} adet`
@@ -381,10 +381,10 @@ export default function RfqComparePanel({
               <p className="text-xs text-slate-600 mt-0.5">
                 {inquiry.stock
                   ? inquiry.stock.condition
-                  : "Tedarikçilere sorun; elinizde fiyat varsa buradan da gönderebilirsiniz."}
+                  : "Elinizde fiyat varsa buradan gönderin."}
               </p>
             </div>
-            <div className="flex items-end gap-2">
+            <div className="flex shrink-0 items-end gap-2">
               <label className="text-xs font-semibold text-slate-600">
                 Fiyat (₺)
                 <input
@@ -399,7 +399,7 @@ export default function RfqComparePanel({
               <button
                 type="submit"
                 disabled={sendingPrice}
-                className="rounded-xl bg-navy-900 text-white px-4 py-2.5 text-sm font-bold active:scale-[0.97] transition-transform duration-150 disabled:opacity-60 cursor-pointer"
+                className="whitespace-nowrap rounded-xl bg-navy-900 text-white px-4 py-2.5 text-sm font-bold active:scale-[0.97] transition-transform duration-150 disabled:opacity-60 cursor-pointer"
               >
                 {sendingPrice ? "Gönderiliyor..." : "SMS ile Gönder"}
               </button>
@@ -412,11 +412,7 @@ export default function RfqComparePanel({
           <div className="rounded-2xl bg-orange-50 border border-orange-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
               <p className="text-sm font-bold text-navy-900">
-                Talep Henüz Tedarik Ağına Yayınlanmadı
-              </p>
-              <p className="text-xs text-slate-600 mt-0.5">
-                Onaylı tedarikçilere marka eşleşmeli anlık WhatsApp &amp; Panel
-                talep bildirimi gönderin.
+                Henüz tedarikçilere sorulmadı
               </p>
             </div>
             <button
@@ -440,7 +436,7 @@ export default function RfqComparePanel({
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-xs font-bold uppercase tracking-wider text-emerald-700">
-                Müşteri Güvence Ödeme Linki Hazır
+                Ödeme linki hazır
               </p>
               <p className="font-mono text-xs sm:text-sm text-navy-900 font-semibold truncate mt-0.5">
                 {paymentPath}

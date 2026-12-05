@@ -238,12 +238,7 @@ export default function OfferPaymentPage() {
                   </span>
                 </h1>
                 <p className="text-sm text-slate-600">
-                  Ödemeniz{" "}
-                  <strong className="text-navy-900">
-                    OtoBeyinPazari Güvence Hesabına
-                  </strong>{" "}
-                  alındı. Parçanız merkez test laboratuvarımıza sevk edilmek
-                  üzere işleme alındı.
+                  Ödemeniz alındı. Parçanız test edildikten sonra kargoya verilecek.
                 </p>
               </div>
             </div>
@@ -378,41 +373,14 @@ export default function OfferPaymentPage() {
                       )}
 
                     <p className="text-xs font-semibold text-emerald-700">
-                      KDV Dahil • Laboratuvar Testi Dahil • Tek Tip Anti-Statik
-                      Kargo Dahil
+                      KDV, test ve kargo dahil
                     </p>
                   </div>
 
-                  {/* Escrow & 14-Day Return Guarantee Box */}
-                  <div className="bg-emerald-50/80 border border-emerald-200 rounded-2xl p-4 space-y-2.5">
-                    <div className="flex items-center gap-2 text-sm font-extrabold text-emerald-900">
-                      <ShieldCheck className="w-5 h-5 text-emerald-600 shrink-0" />
-                      <span>Güvence Hesabı &amp; 14 Gün İade Kalkanı</span>
-                    </div>
-                    <ul className="space-y-1.5 text-xs text-emerald-900/90">
-                      <li className="flex items-start gap-2">
-                        <Microscope className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>
-                          Parça önce merkezimizde CAN/OBD tezgâh testinden
-                          geçer; arızalı çıkarsa size gönderilmez.
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <ReceiptText className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>
-                          Test sonrası resmi E-Faturanız ve QR Test Sertifikanız
-                          düzenlenir.
-                        </span>
-                      </li>
-                      <li className="flex items-start gap-2">
-                        <Truck className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span>
-                          Teslimattan itibaren 14 gün koşulsuz uyum / iade
-                          güvencesi uygulanır.
-                        </span>
-                      </li>
-                    </ul>
-                  </div>
+                  <p className="flex items-start gap-2 text-xs text-slate-600">
+                    <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" />
+                    <span>Test edilmiş parça, e-fatura ve 14 gün iade güvencesi.</span>
+                  </p>
                 </div>
               </div>
             </div>
@@ -423,7 +391,7 @@ export default function OfferPaymentPage() {
                 settings?.enableCoreExchange) && (
                 <div className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 space-y-3">
                   <div className="text-xs font-bold uppercase tracking-wider text-navy-900">
-                    Opsiyonel Teknik Hizmetler &amp; Core İade İndirimi
+                    Ek hizmetler (isteğe bağlı)
                   </div>
 
                   {settings?.enableVinProgramming && (
@@ -447,7 +415,7 @@ export default function OfferPaymentPage() {
                           <span className="text-sm font-extrabold text-navy-900 inline-flex items-center gap-1.5">
                             <Sparkles className="w-4 h-4 text-orange-500 shrink-0" />
                             <span>
-                              Şaseye Göre Programlama / Klonlama (Tak-Çalıştır)
+                              Aracınıza göre programlama
                             </span>
                           </span>
                           <span className="px-2.5 py-0.5 rounded-full bg-orange-100 text-orange-800 text-xs font-extrabold">
@@ -455,11 +423,7 @@ export default function OfferPaymentPage() {
                           </span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                          Aracınızın şase (VIN) bilgisine göre immobilizer ve
-                          yazılım eşleştirmesi laboratuvarımızda ön-programlanır;
-                          serviste ekstra kodlama beklemeden{" "}
-                          <strong className="text-navy-900">tak-çalıştır</strong>{" "}
-                          olarak kullanabilirsiniz.
+                          Parça aracınıza göre hazırlanır, tak-çalıştır gelir.
                         </p>
                       </div>
                     </label>
@@ -486,22 +450,15 @@ export default function OfferPaymentPage() {
                           <span className="text-sm font-extrabold text-navy-900 inline-flex items-center gap-1.5">
                             <RefreshCw className="w-4 h-4 text-emerald-600 shrink-0" />
                             <span>
-                              Eski Arızalı Beynimi İade Edeceğim (Core Exchange)
+                              Eski parçamı geri göndereceğim
                             </span>
                           </span>
                           <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-xs font-extrabold">
-                            -{formatTRY(settings.coreDepositAmount)} İndirim /
-                            Depozito
+                            -{formatTRY(settings.coreDepositAmount)} indirim
                           </span>
                         </div>
                         <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                          Yeni modülünüzle birlikte{" "}
-                          <strong className="text-navy-900">
-                            ücretsiz iade kargo barkodu
-                          </strong>{" "}
-                          gönderilir. Eski arızalı beyninizi 14 gün içinde
-                          merkezimize göndererek tutar indiriminden anında
-                          yararlanabilirsiniz.
+                          İade kargo kodu gönderilir; 14 gün içinde yollamanız yeterli.
                         </p>
                       </div>
                     </label>
@@ -517,7 +474,7 @@ export default function OfferPaymentPage() {
                 <div>
                   <h2 className="text-lg font-extrabold text-navy-900 flex items-center gap-2">
                     <Lock className="w-5 h-5 text-emerald-600" />
-                    <span>Teslimat, Fatura &amp; Güvenli Ödeme</span>
+                    <span>Teslimat ve ödeme</span>
                   </h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     Kart bilgileriniz güvenli ödeme sayfasında alınır; sitemizde saklanmaz.

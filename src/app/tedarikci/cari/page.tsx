@@ -107,9 +107,7 @@ export default function TedarikciCariPage() {
             Hesabım
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            {profile
-              ? `${profile.companyName} — Test onaylı teslimat hakedişleri ve ödeme hareketleri.`
-              : "Test onaylı teslimat hakedişlerinizi ve ödeme geçmişinizi takip edin."}
+            {profile?.companyName}
           </p>
         </div>
 

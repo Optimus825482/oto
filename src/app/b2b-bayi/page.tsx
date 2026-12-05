@@ -183,10 +183,7 @@ export default function B2BDealerPage() {
               B2B Bayi Başvuruları Geçici Olarak Durdurulmuştur
             </h1>
             <p className="text-sm sm:text-base text-slate-600 leading-relaxed">
-              Özel oto servisleri için B2B Bayi &amp; Cari kayıt alımlarımız şu
-              an için kapasite optimizasyonu nedeniyle geçici olarak kapalıdır.
-              Bireysel veya servis talepleriniz için ana sayfamızdan anında
-              beyin / şase sorgulaması yapabilirsiniz.
+              Parça talebinizi ana sayfadan hemen gönderebilirsiniz.
             </p>
             <div className="pt-2">
               <Link
@@ -211,7 +208,7 @@ export default function B2BDealerPage() {
                   Özel Oto Servisleri İçin B2B Bayi &amp; Cari Programı
                 </h1>
                 <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                  Aracın lifte takılı kalma süresini kısaltın. Onaylı özel
+                  Onaylı özel
                   servis bayilerimize özel{" "}
                   <strong className="text-orange-400 font-extrabold">
                     %{settings?.b2bDiscountPercent ?? 8} servis iskontosu
@@ -314,10 +311,6 @@ export default function B2BDealerPage() {
                   <h2 className="text-xl font-extrabold text-navy-900">
                     B2B Servis Bayiliği Başvuru Formu
                   </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Özel servis veya oto elektrik/elektronik atölyenizi
-                    kaydedin, kurumsal cari avantajlardan yararlanın.
-                  </p>
                 </div>
 
                 {error && (

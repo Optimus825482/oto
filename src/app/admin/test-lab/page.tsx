@@ -394,8 +394,7 @@ export default function TestLabPage() {
                 Tezgâh Testi İçin Sipariş Seçin
               </p>
               <p className="text-sm text-slate-500 mt-1 max-w-sm">
-                Sol listeden bir cihaz seçerek fiziksel kontrol, pin ölçümü ve
-                CAN-Bus haberleşme testini kaydedebilirsiniz.
+                Listeden bir cihaz seçin.
               </p>
             </div>
           ) : (

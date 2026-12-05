@@ -173,10 +173,6 @@ export default function TedarikciSiparislerPage() {
           <h1 className="text-2xl font-bold text-navy-900">
             Siparişler
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
-            Onaylanan ve ödemesi güvence hesabına alınan siparişlerinizi
-            merkez test laboratuvarımıza sevk edin.
-          </p>
         </div>
 
         <button
@@ -363,9 +359,7 @@ export default function TedarikciSiparislerPage() {
                 {order.status === "PAID" && !order.inboundCargoCode && (
                   <div className="no-print pt-3 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <p className="text-xs sm:text-sm text-slate-600">
-                      Güvence ödemesi alındı. Parçayı antistatik korumalı paket
-                      ile merkez test laboratuvarımıza göndermek için kargo kodu
-                      oluşturun.
+                      Ödeme alındı. Kargo kodu oluşturup parçayı gönderin.
                     </p>
                     <button
                       type="button"

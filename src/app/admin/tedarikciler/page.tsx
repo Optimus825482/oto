@@ -453,7 +453,7 @@ export default function SuppliersAndCatalogPage() {
           }`}
         >
           <Building2 className="w-4 h-4" />
-          <span>1. Onaylı Tedarikçi Ağı &amp; Hakediş ({suppliers.length})</span>
+          <span>Tedarikçiler ({suppliers.length})</span>
         </button>
         <button
           type="button"
@@ -465,7 +465,7 @@ export default function SuppliersAndCatalogPage() {
           }`}
         >
           <Database className="w-4 h-4" />
-          <span>2. Katalog &amp; Çapraz Parça Kodu DB ({catalog.length})</span>
+          <span>Katalog ({catalog.length})</span>
         </button>
       </div>
 

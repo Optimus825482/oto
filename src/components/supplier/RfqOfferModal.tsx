@@ -270,8 +270,7 @@ export default function RfqOfferModal({
               </span>
             </div>
             <p className="text-xs text-slate-500">
-              Merkez test laboratuvarımız onayladıktan sonra bu tutar cari
-              hesabınıza hakediş olarak işlenir.
+              Parça testten geçince tutar hesabınıza işlenir.
             </p>
           </div>
 

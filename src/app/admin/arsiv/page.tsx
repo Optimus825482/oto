@@ -735,7 +735,7 @@ export default function AdminArchivePage() {
             className="inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
           >
             <Upload className="w-4 h-4 text-orange-400" />
-            <span>Toplu CSV / JSON Yükle</span>
+            <span>Toplu Yükle</span>
           </button>
 
           <button
@@ -777,63 +777,6 @@ export default function AdminArchivePage() {
         </div>
       )}
 
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-slate-500">
-              Toplam OEM Parça
-            </p>
-            <p className="text-2xl font-extrabold text-navy-900 mt-1">
-              {stats.totalAll}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-navy-900/10 flex items-center justify-center shrink-0">
-            <Cpu className="w-5 h-5 text-navy-900" />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-slate-500">Marka Sayısı</p>
-            <p className="text-2xl font-extrabold text-navy-900 mt-1">
-              {stats.brandCount}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-sky-50 flex items-center justify-center shrink-0">
-            <Car className="w-5 h-5 text-sky-600" />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-slate-500">
-              Üretici Sayısı
-            </p>
-            <p className="text-2xl font-extrabold text-navy-900 mt-1">
-              {stats.manufacturerCount}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 flex items-center justify-center shrink-0">
-            <Factory className="w-5 h-5 text-emerald-600" />
-          </div>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-slate-200 p-4 shadow-xs flex items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold text-slate-500">
-              Vitrin Öne Çıkan
-            </p>
-            <p className="text-2xl font-extrabold text-orange-600 mt-1">
-              {stats.featuredCount}
-            </p>
-          </div>
-          <div className="w-10 h-10 rounded-xl bg-orange-50 flex items-center justify-center shrink-0">
-            <Sparkles className="w-5 h-5 text-orange-500" />
-          </div>
-        </div>
-      </div>
-
       {/* Category Pills Strip */}
       <div className="flex flex-wrap items-center gap-2">
         <button
@@ -874,7 +817,7 @@ export default function AdminArchivePage() {
                   : "bg-white text-slate-700 border-slate-200 hover:bg-slate-100"
               }`}
             >
-              <span>{cat.code}</span>
+              <span>{cat.label}</span>
               <span
                 className={`px-1.5 py-0.5 rounded-full text-[10px] ${
                   active
