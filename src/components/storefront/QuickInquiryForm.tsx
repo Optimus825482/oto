@@ -326,10 +326,6 @@ export function QuickInquiryForm({
             <Cpu className="w-5 h-5 text-orange-400" />
             <span>Hızlı Beyin &amp; Şase (VIN) Sorgulama</span>
           </h2>
-          <p className="text-xs text-slate-300 mt-0.5">
-            50+ onaylı beyin tedarikçisinden tek tıkla gizli fiyat toplayalım,
-            test edip faturalı gönderelim.
-          </p>
         </div>
         <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-xs font-semibold">
           <Sparkles className="w-3.5 h-3.5" />
