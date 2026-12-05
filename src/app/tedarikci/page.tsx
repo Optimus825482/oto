@@ -126,14 +126,10 @@ export default function TedarikciRfqPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">
-            Gelen Talepler (RFQ)
+            Talepler
           </h1>
           <p className="text-sm text-slate-600 mt-1">
-            {profile
-              ? `${profile.companyName} (${profile.city}${
-                  profile.district ? ` / ${profile.district}` : ""
-                }) — Elinizdeki parçalar için anında alış fiyatı iletin.`
-              : "Merkez operasyonun yayınladığı aktif parça taleplerini inceleyin ve fiyat verin."}
+            Elinizde olan parçalar için fiyat verin.
           </p>
         </div>
 
@@ -146,81 +142,8 @@ export default function TedarikciRfqPage() {
           <RefreshCw
             className={`w-4 h-4 ${refreshing ? "animate-spin text-orange-500" : ""}`}
           />
-          <span>Talepleri Yenile</span>
+          <span>Yenile</span>
         </button>
-      </div>
-
-      {/* Üst KPI Şeridi */}
-      <section className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-2xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500">
-              Aktif Talepler
-            </span>
-            <Inbox className="w-4 h-4 text-orange-500" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-navy-900">
-            {loading ? "—" : rfqs.length}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Fiyat bekleyen yayın
-          </p>
-        </div>
-
-        <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-2xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500">
-              Toplam Teslimat
-            </span>
-            <PackageCheck className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-navy-900">
-            {profile ? `${profile.totalDelivered}` : "—"}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            Test onaylı parça
-          </p>
-        </div>
-
-        <div className="rounded-2xl bg-white border border-slate-200 p-4 shadow-2xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-500">
-              Tedarikçi Puanı
-            </span>
-            <Star className="w-4 h-4 text-orange-500 fill-orange-400" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-navy-900">
-            {profile ? `★ ${profile.rating.toFixed(1)}` : "—"}
-          </p>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            5.0 üzerinden kalite skoru
-          </p>
-        </div>
-
-        <div className="rounded-2xl bg-navy-900 text-white border border-navy-800 p-4 shadow-2xs">
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-slate-300">
-              Güncel Cari Bakiye
-            </span>
-            <Wallet className="w-4 h-4 text-orange-400" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-white">
-            {profile ? formatTRY(profile.balance) : "—"}
-          </p>
-          <p className="text-[11px] text-slate-300 mt-0.5">
-            Ödenecek hakediş bakiyesi
-          </p>
-        </div>
-      </section>
-
-      {/* Kapalı Ağ Bilgilendirme Şeridi */}
-      <div className="rounded-xl bg-navy-900/5 border border-navy-900/10 px-4 py-3 flex items-center gap-3 text-xs sm:text-sm text-navy-900">
-        <Shield className="w-4 h-4 text-orange-500 shrink-0" />
-        <span>
-          <strong>Kapalı Ağ Gizliliği:</strong> Tüm talepler anonimleştirilmiş
-          teknik verilerle yayınlanır; teklifiniz onaylandığında parça Merkez
-          Test Laboratuvarımıza sevk edilir.
-        </span>
       </div>
 
       {/* Hata Durumu */}
@@ -246,7 +169,7 @@ export default function TedarikciRfqPage() {
       {/* Filtre & Arama */}
       {!loading && rfqs.length > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="flex items-center gap-1.5 overflow-x-auto">
+          <div className="flex flex-wrap items-center gap-1.5">
             {([
               ["pending", `Teklif Bekleyen (${pendingCount})`],
               ["offered", `Teklif Verdiklerim (${offeredCount})`],
@@ -281,7 +204,7 @@ export default function TedarikciRfqPage() {
         <div className="rounded-2xl bg-white border border-slate-200 p-12 flex flex-col items-center justify-center gap-3">
           <Loader2 className="w-7 h-7 animate-spin text-orange-500" />
           <p className="text-sm text-slate-600">
-            Açık RFQ talepleri yükleniyor...
+            Talepler yükleniyor...
           </p>
         </div>
       ) : rfqs.length === 0 ? (

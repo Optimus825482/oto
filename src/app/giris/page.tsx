@@ -161,11 +161,8 @@ export default function GirisPage() {
                   </div>
                   <div>
                     <h1 className="text-lg sm:text-xl font-bold tracking-tight">
-                      Kurumsal Portal Girişi
+                      Giriş
                     </h1>
-                    <p className="text-xs sm:text-sm text-slate-300">
-                      Operasyon Merkezi, Test Lab & Onaylı Tedarikçi Ağı
-                    </p>
                   </div>
                 </div>
               </div>
@@ -253,48 +250,17 @@ export default function GirisPage() {
                 ) : (
                   <>
                     <KeyRound className="w-4 h-4" />
-                    <span>Portala Giriş Yap</span>
+                    <span>Giriş Yap</span>
                   </>
                 )}
               </button>
 
-              <div className="pt-2 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-                <span>Yetkili rolünüze göre otomatik yönlendirilirsiniz.</span>
-                <div className="flex items-center gap-3">
-                  <Link
-                    href="/"
-                    className="font-medium text-navy-900 hover:text-orange-500 transition-colors"
-                  >
-                    Müşteri Vitrini
-                  </Link>
-                  <span className="text-slate-300">•</span>
-                  <Link
-                    href="/tedarikci-basvuru"
-                    className="font-medium text-navy-900 hover:text-orange-500 transition-colors"
-                  >
-                    Tedarikçi Başvurusu
-                  </Link>
-                </div>
-              </div>
             </form>
           </section>
 
           {/* Sağ: Hızlı Demo Girişi Paneli */}
-          <aside className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6 space-y-4">
-            <div className="flex items-start gap-3">
-              <div className="w-9 h-9 rounded-xl bg-orange-50 border border-orange-100 flex items-center justify-center shrink-0">
-                <Sparkles className="w-4 h-4 text-orange-500" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-navy-900">
-                  Hızlı Demo Girişi
-                </h2>
-                <p className="text-xs text-slate-500 mt-0.5 leading-relaxed">
-                  Test etmek istediğiniz rolü seçerek giriş formunu tek tıkla doldurun.
-                </p>
-              </div>
-            </div>
-
+          <details className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+            <summary className="cursor-pointer select-none text-sm font-bold text-navy-900">Demo hesaplarıyla dene</summary>
             <div className="space-y-2.5">
               {DEMO_ACCOUNTS.map((account) => {
                 const isSelected = selectedDemo === account.email;
@@ -331,12 +297,7 @@ export default function GirisPage() {
               })}
             </div>
 
-            <div className="rounded-xl bg-slate-50 border border-slate-200/80 p-3 text-xs text-slate-600 leading-relaxed">
-              <strong className="text-navy-900">Not:</strong> Tedarikçi hesapları
-              yalnızca <span className="font-semibold">Kapalı Tedarikçi Ağı</span>{" "}
-              verilerini görür; müşteri iletişim bilgileri gizli tutulur.
-            </div>
-          </aside>
+          </details>
         </div>
       </main>
     </div>

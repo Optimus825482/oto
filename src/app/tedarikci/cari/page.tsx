@@ -104,7 +104,7 @@ export default function TedarikciCariPage() {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-navy-900">
-            Cari Hesap & Hakediş
+            Hesabım
           </h1>
           <p className="text-sm text-slate-600 mt-1">
             {profile
@@ -218,7 +218,7 @@ export default function TedarikciCariPage() {
                     Uzmanlık Markaları
                   </h2>
                   <p className="text-xs text-slate-500">
-                    Öncelikli RFQ bildirimi aldığınız araç markaları
+                    Talep bildirimi aldığınız markalar
                   </p>
                 </div>
               </div>

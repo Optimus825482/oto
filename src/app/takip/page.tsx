@@ -7,29 +7,12 @@ import {
   PackageSearch,
   ArrowRight,
   ShieldCheck,
-  Sparkles,
   AlertCircle,
 } from "lucide-react";
 import { Header } from "@/components/storefront/Header";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
 
-const DEMO_CODES = [
-  {
-    code: "OBP-202603",
-    label: "OBP-202603",
-    desc: "Test Onaylı & Kargoda (QR Sertifikalı)",
-  },
-  {
-    code: "OBP-202602",
-    label: "OBP-202602",
-    desc: "Fiyat Sunuldu (Ödeme Bekliyor)",
-  },
-  {
-    code: "OBP-202604",
-    label: "OBP-202604",
-    desc: "Test Laboratuvarında",
-  },
-];
+
 
 export default function TrackingLookupPage() {
   const router = useRouter();
@@ -75,11 +58,10 @@ export default function TrackingLookupPage() {
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold">
-                Canlı Talep &amp; Sipariş Takibi
+                Sipariş Takip
               </h1>
               <p className="text-xs sm:text-sm text-slate-300 mt-0.5">
-                SMS veya WhatsApp ile iletilen <strong className="text-white">OBP-XXXXXX</strong>{" "}
-                takip kodunuzla 8 adımlı süreci anlık izleyin.
+                SMS ile gelen takip kodunuzu yazın.
               </p>
             </div>
           </div>
@@ -118,32 +100,6 @@ export default function TrackingLookupPage() {
                   <span>Sorgula</span>
                   <ArrowRight className="w-4 h-4" />
                 </button>
-              </div>
-            </div>
-
-            {/* Demo Shortcut Chips */}
-            <div className="pt-2 border-t border-slate-100 space-y-2.5">
-              <div className="flex items-center gap-1.5 text-xs font-bold text-slate-500 uppercase tracking-wide">
-                <Sparkles className="w-3.5 h-3.5 text-orange-500" />
-                <span>Hızlı Demo Takip Kodları</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                {DEMO_CODES.map((demo) => (
-                  <button
-                    key={demo.code}
-                    type="button"
-                    onClick={() => goToTracking(demo.code)}
-                    className="text-left p-3 rounded-xl border border-slate-200 bg-slate-50 hover:bg-orange-50 hover:border-orange-300 transition-colors cursor-pointer group"
-                  >
-                    <div className="font-mono text-sm font-extrabold text-navy-900 group-hover:text-orange-600">
-                      {demo.label}
-                    </div>
-                    <div className="text-[11px] font-medium text-slate-600 mt-0.5">
-                      {demo.desc}
-                    </div>
-                  </button>
-                ))}
               </div>
             </div>
 

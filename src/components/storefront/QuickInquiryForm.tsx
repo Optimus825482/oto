@@ -335,22 +335,8 @@ export function QuickInquiryForm({
   return (
     <div
       id="hizli-talep"
-      className="bg-white rounded-2xl border border-slate-200 shadow-lg"
+      className="bg-white rounded-2xl border border-slate-200 shadow-sm"
     >
-      {/* Top Card Accent */}
-      <div className="bg-gradient-to-r from-navy-900 via-navy-800 to-navy-900 rounded-t-2xl px-5 sm:px-7 py-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-white flex items-center gap-2">
-            <Cpu className="w-5 h-5 text-orange-400" />
-            <span>Hızlı Beyin &amp; Şase (VIN) Sorgulama</span>
-          </h2>
-        </div>
-        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-500/20 border border-orange-400/40 text-orange-300 text-xs font-semibold">
-          <Sparkles className="w-3.5 h-3.5" />
-          15-30 Dk İçinde SMS Teklifi
-        </span>
-      </div>
-
       <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-4">
         {submitError && (
           <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
@@ -359,15 +345,149 @@ export function QuickInquiryForm({
           </div>
         )}
 
+        {/* 2. Cep Telefonu + Canlı Önerili Beyin Numarası / Ürün Adı */}
+        <div className="grid grid-cols-1 gap-4">
+          <div>
+            <label
+              htmlFor="inquiry-phone"
+              className="block text-xs font-bold text-navy-900 uppercase tracking-wide mb-1.5"
+            >
+              Cep Telefonu <span className="text-orange-600">*</span>
+            </label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="inquiry-phone"
+                type="tel"
+                required
+                value={customerPhone}
+                onChange={(e) => setCustomerPhone(e.target.value)}
+                placeholder="05XX XXX XX XX"
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-medium text-slate-900 placeholder:text-slate-400"
+              />
+            </div>
+          </div>
+
+          <div className="relative">
+            <label
+              htmlFor="inquiry-partcode"
+              className="block text-xs font-bold text-navy-900 uppercase tracking-wide mb-1.5"
+            >
+              Beyin / Parça Numarası
+            </label>
+            <div className="relative">
+              <Cpu className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                id="inquiry-partcode"
+                type="text"
+                autoComplete="off"
+                value={partCode}
+                onFocus={() => setShowSuggestions(true)}
+                onBlur={() => {
+                  window.setTimeout(() => setShowSuggestions(false), 180);
+                }}
+                onChange={(e) => {
+                  setPartCode(e.target.value);
+                  setShowSuggestions(true);
+                }}
+                placeholder="Örn: 0AM927769D"
+                className="w-full pl-10 pr-9 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-mono font-medium text-slate-900 placeholder:font-sans placeholder:text-slate-400"
+              />
+              {loadingSuggestions && (
+                <Loader2 className="w-4 h-4 text-orange-500 animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
+              )}
+            </div>
+
+            {/* Live Archive Autocomplete Dropdown */}
+            {showSuggestions && partCode.trim().length >= 2 && (
+              <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+                {partSuggestions.length > 0 ? (
+                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                    <div className="px-3 py-1.5 bg-slate-50 text-[11px] font-bold text-slate-500 flex items-center justify-between">
+                      <span>Arşivden Uyumlu Seçenekler ({partSuggestions.length})</span>
+                      <span className="text-orange-600">Seçmek için tıklayın</span>
+                    </div>
+                    {partSuggestions.map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          setPartCode(item.oemCode);
+                          setSelectedBrand(item.brand);
+                          if (item.category) setCategory(item.category);
+                          setShowSuggestions(false);
+                          setSubmitError(null);
+                        }}
+                        className="w-full text-left px-3.5 py-2.5 hover:bg-orange-50/70 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-mono text-xs font-bold text-navy-900">
+                            {item.oemCode}
+                          </span>
+                          <div className="flex items-center gap-1.5 shrink-0">
+                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700">
+                              {item.category}
+                            </span>
+                          </div>
+                        </div>
+                        <p className="text-[11.5px] text-slate-600 truncate mt-0.5">
+                          <strong className="text-navy-900">{item.brand}</strong>{" "}
+                          {item.model} • {item.manufacturer}
+                          {item.engineCode ? ` (${item.engineCode})` : ""}
+                        </p>
+                      </button>
+                    ))}
+                  </div>
+                ) : !loadingSuggestions ? (
+                  <div className="px-3.5 py-3 text-xs text-slate-600 bg-orange-50/40">
+                    <strong className="text-navy-900 block">
+                      Arşivde birebir eşleşme görünmüyor — sorun değil!
+                    </strong>
+                    Yazdığınız kodla gönderdiğinizde tedarikçilerimizden
+                    sorgulayıp SMS ile fiyat döneriz.
+                  </div>
+                ) : null}
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div aria-live="polite">
+          {stockStatus === "inStock" && (
+            <p className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
+              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+              <span>
+                <strong>Bu parça stoğumuzda var.</strong> Fiyat almak için telefon
+                numaranızı yazıp talep gönderin.
+              </span>
+            </p>
+          )}
+          {stockStatus === "notInStock" && (
+            <p className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
+              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-orange-500" />
+              <span>
+                Bu parça şu an stoğumuzda görünmüyor. Talep gönderin, tedarikçilerimize
+                soralım.
+              </span>
+            </p>
+          )}
+        </div>
+
+        <details className="group rounded-xl border border-slate-200">
+          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-navy-900">
+            Şase numarası ile ara veya not ekle
+          </summary>
+          <div className="space-y-4 border-t border-slate-200 p-4">
         {/* 1. EN ÜSTTE: 17-Char VIN + Live Auto-Decode */}
-        <div className="bg-slate-50 border border-slate-200/90 rounded-xl p-4 space-y-2.5">
+        <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
               htmlFor="inquiry-vin"
               className="text-xs font-bold text-navy-900 uppercase tracking-wide flex items-center gap-1.5"
             >
               <CarFront className="w-4 h-4 text-orange-500" />
-              <span>17 Haneli Şase No (VIN) — veya aşağıya OEM no</span>
+              <span>Şase numarası (17 hane)</span>
             </label>
             <span className="text-[11px] font-medium text-slate-500">
               {vin.trim().length}/17 karakter
@@ -406,7 +526,7 @@ export function QuickInquiryForm({
               ) : (
                 <>
                   <Sparkles className="w-4 h-4" />
-                  <span>Şaseden Araç Çözümle</span>
+                  <span>Aracı Bul</span>
                 </>
               )}
             </button>
@@ -527,137 +647,8 @@ export function QuickInquiryForm({
           )}
         </div>
 
-        {/* 2. Cep Telefonu + Canlı Önerili Beyin Numarası / Ürün Adı */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div>
-            <label
-              htmlFor="inquiry-phone"
-              className="block text-xs font-bold text-navy-900 uppercase tracking-wide mb-1.5"
-            >
-              Cep Telefonu Numaranız <span className="text-orange-600">*</span>
-            </label>
-            <div className="relative">
-              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                id="inquiry-phone"
-                type="tel"
-                required
-                value={customerPhone}
-                onChange={(e) => setCustomerPhone(e.target.value)}
-                placeholder="05XX XXX XX XX"
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-medium text-slate-900 placeholder:text-slate-400"
-              />
-            </div>
-          </div>
-
-          <div className="relative">
-            <label
-              htmlFor="inquiry-partcode"
-              className="block text-xs font-bold text-navy-900 uppercase tracking-wide mb-1.5"
-            >
-              Beyin / OEM Numarası <span className="font-medium normal-case text-slate-500">(şase veya OEM — biri yeterli)</span>
-            </label>
-            <div className="relative">
-              <Cpu className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <input
-                id="inquiry-partcode"
-                type="text"
-                autoComplete="off"
-                value={partCode}
-                onFocus={() => setShowSuggestions(true)}
-                onBlur={() => {
-                  window.setTimeout(() => setShowSuggestions(false), 180);
-                }}
-                onChange={(e) => {
-                  setPartCode(e.target.value);
-                  setShowSuggestions(true);
-                }}
-                placeholder="Örn: A646 150 00 00, 0AM927769D, Vito, DSG"
-                className="w-full pl-10 pr-9 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-mono font-medium text-slate-900 placeholder:font-sans placeholder:text-slate-400"
-              />
-              {loadingSuggestions && (
-                <Loader2 className="w-4 h-4 text-orange-500 animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
-              )}
-            </div>
-
-            {/* Live Archive Autocomplete Dropdown */}
-            {showSuggestions && partCode.trim().length >= 2 && (
-              <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
-                {partSuggestions.length > 0 ? (
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
-                    <div className="px-3 py-1.5 bg-slate-50 text-[11px] font-bold text-slate-500 flex items-center justify-between">
-                      <span>Arşivden Uyumlu Seçenekler ({partSuggestions.length})</span>
-                      <span className="text-orange-600">Seçmek için tıklayın</span>
-                    </div>
-                    {partSuggestions.map((item) => (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onMouseDown={(e) => {
-                          e.preventDefault();
-                          setPartCode(item.oemCode);
-                          setSelectedBrand(item.brand);
-                          if (item.category) setCategory(item.category);
-                          setShowSuggestions(false);
-                          setSubmitError(null);
-                        }}
-                        className="w-full text-left px-3.5 py-2.5 hover:bg-orange-50/70 transition-colors cursor-pointer"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="font-mono text-xs font-bold text-navy-900">
-                            {item.oemCode}
-                          </span>
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            <span className="px-1.5 py-0.5 rounded bg-slate-100 text-[10px] font-bold text-slate-700">
-                              {item.category}
-                            </span>
-                          </div>
-                        </div>
-                        <p className="text-[11.5px] text-slate-600 truncate mt-0.5">
-                          <strong className="text-navy-900">{item.brand}</strong>{" "}
-                          {item.model} • {item.manufacturer}
-                          {item.engineCode ? ` (${item.engineCode})` : ""}
-                        </p>
-                      </button>
-                    ))}
-                  </div>
-                ) : !loadingSuggestions ? (
-                  <div className="px-3.5 py-3 text-xs text-slate-600 bg-orange-50/40">
-                    <strong className="text-navy-900 block">
-                      Arşivde birebir eşleşme görünmüyor — sorun değil!
-                    </strong>
-                    Yazdığınız kodla gönderdiğinizde tedarikçilerimizden
-                    sorgulayıp SMS ile fiyat döneriz.
-                  </div>
-                ) : null}
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div aria-live="polite">
-          {stockStatus === "inStock" && (
-            <p className="flex items-start gap-2 rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-800">
-              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
-              <span>
-                <strong>Bu parça stoğumuzda var.</strong> Fiyat almak için telefon
-                numaranızı yazıp talep gönderin.
-              </span>
-            </p>
-          )}
-          {stockStatus === "notInStock" && (
-            <p className="flex items-start gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-700">
-              <AlertCircle className="w-4 h-4 mt-0.5 shrink-0 text-orange-500" />
-              <span>
-                Bu parça şu an stoğumuzda görünmüyor. Talep gönderin, tedarikçilerimize
-                soralım.
-              </span>
-            </p>
-          )}
-        </div>
-
         {/* Optional Fields: Name, Category, Note */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label
               htmlFor="inquiry-name"
@@ -723,23 +714,23 @@ export function QuickInquiryForm({
           </div>
         </div>
 
+          </div>
+        </details>
+
         {/* Submit Button */}
         <button
           type="submit"
           disabled={submitting}
-          className="w-full py-3.5 px-6 rounded-xl bg-navy-900 hover:bg-navy-800 disabled:opacity-60 text-white font-bold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+          className="w-full py-3.5 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-bold text-base transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] flex items-center justify-center gap-2 cursor-pointer"
         >
           {submitting ? (
             <>
-              <Loader2 className="w-5 h-5 animate-spin text-orange-400" />
+              <Loader2 className="w-5 h-5 animate-spin" />
               <span>Talebiniz Oluşturuluyor...</span>
             </>
           ) : (
             <>
-              <span>
-                Sorgula / Talep Oluştur (SMS ile Bilgilendirileceksiniz)
-              </span>
-              <ArrowRight className="w-4 h-4 text-orange-400" />
+              <span>Fiyat İste</span>
             </>
           )}
         </button>

@@ -170,12 +170,8 @@ export default function AdminOrdersPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
             <PackageCheck className="w-6 h-6 text-orange-500" />
-            <span>Sipariş, Tek Tip Kargo &amp; E-Fatura</span>
+            <span>Siparişler</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Test Lab onaylı siparişlere resmî E-Fatura kesin ve OtoBeyinPazari
-            antetli tek tip kutuyla müşteriye kargo çıkışı yapın.
-          </p>
         </div>
 
         <button

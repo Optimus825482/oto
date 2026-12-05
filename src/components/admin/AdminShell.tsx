@@ -37,54 +37,14 @@ const ROLE_LABELS: Record<string, string> = {
 };
 
 const NAV_ITEMS = [
-  {
-    href: "/admin",
-    label: "Operasyon & Toplu RFQ",
-    icon: Activity,
-    exact: true,
-  },
-  {
-    href: "/admin/stok",
-    label: "Stok",
-    icon: Boxes,
-    exact: false,
-  },
-  {
-    href: "/admin/test-lab",
-    label: "Test Laboratuvarı",
-    icon: FlaskConical,
-    exact: false,
-  },
-  {
-    href: "/admin/siparisler",
-    label: "Sipariş, Kargo & E-Fatura",
-    icon: PackageCheck,
-    exact: false,
-  },
-  {
-    href: "/admin/arsiv",
-    label: "OEM & Beyin Arşivi",
-    icon: Database,
-    exact: false,
-  },
-  {
-    href: "/admin/tedarikciler",
-    label: "Tedarikçiler & Katalog",
-    icon: Building2,
-    exact: false,
-  },
-  {
-    href: "/admin/firma",
-    label: "Firma Bilgileri",
-    icon: Contact,
-    exact: false,
-  },
-  {
-    href: "/admin/ayarlar",
-    label: "Sistem Ayarları",
-    icon: Settings,
-    exact: false,
-  },
+  { href: "/admin", label: "Talepler", icon: Activity, exact: true },
+  { href: "/admin/siparisler", label: "Siparişler", icon: PackageCheck, exact: false },
+  { href: "/admin/stok", label: "Stok", icon: Boxes, exact: false },
+  { href: "/admin/test-lab", label: "Test Lab", icon: FlaskConical, exact: false },
+  { href: "/admin/tedarikciler", label: "Tedarikçiler", icon: Building2, exact: false },
+  { href: "/admin/arsiv", label: "Parça Arşivi", icon: Database, exact: false },
+  { href: "/admin/firma", label: "Firma Bilgileri", icon: Contact, exact: false },
+  { href: "/admin/ayarlar", label: "Ayarlar", icon: Settings, exact: false },
 ];
 
 export default function AdminShell({
@@ -187,9 +147,6 @@ export default function AdminShell({
 
       {/* Primary navigation */}
       <nav className="flex-1 px-3 py-5 space-y-1.5 overflow-y-auto">
-        <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-          Operasyon Modülleri
-        </p>
         {NAV_ITEMS.map((item) => {
           const Icon = item.icon;
           const active = isActiveLink(item.href, item.exact);
@@ -215,50 +172,11 @@ export default function AdminShell({
         })}
 
         <div className="pt-5 mt-5 border-t border-white/10 space-y-1.5">
-          <p className="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-            Hızlı Bağlantılar &amp; Yönetim Sunumları
-          </p>
           <Link
             href="/"
             className="flex items-center justify-between px-3.5 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
           >
-            <span>Müşteri Vitrini</span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-          </Link>
-          <Link
-            href="/sunum"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between px-3.5 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
-          >
-            <span>İş Modeli Sunumu</span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-          </Link>
-          <Link
-            href="/sunum-global"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between px-3.5 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
-          >
-            <span>Global Analiz Sunumu</span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-          </Link>
-          <Link
-            href="/sunum-yatirim"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between px-3.5 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
-          >
-            <span>Cihaz &amp; Yatırım Sunumu</span>
-            <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
-          </Link>
-          <Link
-            href="/sunum-strateji"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="flex items-center justify-between px-3.5 py-2 rounded-xl text-sm text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
-          >
-            <span>Stratejik Değerlendirme</span>
+            <span>Siteyi Aç</span>
             <ExternalLink className="w-3.5 h-3.5 text-slate-400" />
           </Link>
         </div>

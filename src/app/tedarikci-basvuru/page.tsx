@@ -190,60 +190,19 @@ export default function SupplierApplicationPage() {
         {!submitted ? (
           /* STAGE 1: Gated Supplier Application */
           <div className="space-y-8">
-            {/* Hero */}
-            <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-navy-950 via-navy-900 to-navy-800 text-white p-6 sm:p-10 shadow-xl border border-navy-800">
-              <div className="max-w-3xl space-y-4">
-                <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-orange-500/20 border border-orange-400/30 text-orange-300 text-xs font-bold uppercase tracking-wider">
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Kapalı Ağ Tedarikçi Başvurusu</span>
-                </div>
-                <h1 className="text-2xl sm:text-4xl font-extrabold leading-tight">
-                  Onaylı Tedarikçi Ağına Katılın — Kapalı Ağ Çalışma Modelimizi
-                  Görmek İçin Bilgilerinizi Girin
-                </h1>
-                <p className="text-sm sm:text-base text-slate-300 leading-relaxed">
-                  OtoBeyinPazari yalnızca doğrulanmış elektronik parça ve beyin
-                  tedarikçileriyle kapalı devre çalışır. Başvuru formunu
-                  tamamladığınız anda iş modelimiz ve hakediş akışımız hemen
-                  açılır.
-                </p>
-
-                {/* Short Trust Badges */}
-                <div className="flex flex-wrap gap-3 pt-2">
-                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs sm:text-sm font-bold text-white">
-                    <Sparkles className="w-4 h-4 text-orange-400" />
-                    <span>Sıfır İlan Ücreti</span>
-                  </div>
-                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs sm:text-sm font-bold text-white">
-                    <ShieldCheck className="w-4 h-4 text-emerald-400" />
-                    <span>Hazır Ödemeli Sipariş</span>
-                  </div>
-                  <div className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white/10 border border-white/15 text-xs sm:text-sm font-bold text-white">
-                    <Wallet className="w-4 h-4 text-orange-400" />
-                    <span>Hızlı Cari Hakediş</span>
-                  </div>
-                </div>
-              </div>
+            <section className="max-w-2xl mx-auto text-center space-y-2">
+              <h1 className="text-2xl sm:text-3xl font-extrabold text-navy-900">Tedarikçi olun</h1>
+              <p className="text-sm text-slate-600">
+                Formu gönderin; çalışma modelimiz hemen açılsın.
+              </p>
             </section>
 
             {/* Form Card + Locked Preview Teaser */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="max-w-2xl mx-auto space-y-4">
               <form
                 onSubmit={handleSubmit}
-                className="lg:col-span-8 bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6"
+                className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6"
               >
-                <div className="border-b border-slate-100 pb-4">
-                  <h2 className="text-xl font-extrabold text-navy-900">
-                    Tedarikçi Ön Başvuru Formu
-                  </h2>
-                  <p className="text-xs sm:text-sm text-slate-500 mt-1">
-                    Bilgilerinizi gönderdikten hemen sonra{" "}
-                    <strong className="text-navy-900">
-                      Kapalı Ağ Çalışma Modeli
-                    </strong>{" "}
-                    ekranı kilidi açılacaktır.
-                  </p>
-                </div>
 
                 {error && (
                   <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
@@ -458,49 +417,12 @@ export default function SupplierApplicationPage() {
                 </button>
               </form>
 
-              {/* Right Sidebar: Locked Model Teaser */}
-              <aside className="lg:col-span-4 space-y-4">
-                <div className="bg-navy-900 text-white rounded-3xl p-6 space-y-4 shadow-md border border-navy-800">
-                  <div className="w-12 h-12 rounded-2xl bg-orange-500/20 border border-orange-400/30 text-orange-400 flex items-center justify-center">
-                    <Lock className="w-6 h-6" />
-                  </div>
-                  <h3 className="text-lg font-extrabold">
-                    Kapalı Ağ Çalışma Modeli Kilitli
-                  </h3>
-                  <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                    Tedarikçi ağımızın fiyat koruma, gizli teklif, hazır ödemeli
-                    sipariş ve test laboratuvarı hakediş detayları yalnızca
-                    başvuru formunu dolduran adaylarımıza açılmaktadır.
-                  </p>
-                  <div className="pt-2 border-t border-navy-800 space-y-2 text-xs text-slate-300">
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>5 Adımlı Tedarikçi Gelir &amp; Hakediş Akışı</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Gizli Teklif (Fiyat Kırma Olmayan) İhale Yapısı</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-                      <span>Anlaşmalı Kargo &amp; Test Sonrası Cari Ödeme</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="bg-white rounded-2xl border border-slate-200 p-5 space-y-3">
-                  <div className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Zaten Onaylı Tedarikçi misiniz?
-                  </div>
-                  <Link
-                    href="/giris"
-                    className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-navy-900 text-sm font-bold transition-colors"
-                  >
-                    <span>Tedarikçi Paneline Giriş Yap</span>
-                    <ArrowRight className="w-4 h-4 text-orange-500" />
-                  </Link>
-                </div>
-              </aside>
+              <p className="text-center text-sm text-slate-600">
+                Zaten tedarikçimiz misiniz?{" "}
+                <Link href="/giris" className="font-bold text-navy-900 underline underline-offset-4">
+                  Giriş yapın
+                </Link>
+              </p>
             </div>
           </div>
         ) : (

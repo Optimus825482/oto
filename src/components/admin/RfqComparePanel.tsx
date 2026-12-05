@@ -169,13 +169,13 @@ export default function RfqComparePanel({
       if (!res.ok) {
         setFeedback({
           type: "error",
-          text: data.error || "Toplu RFQ yayını sırasında hata oluştu.",
+          text: data.error || "Tedarikçilere gönderilemedi.",
         });
         return;
       }
       setFeedback({
         type: "success",
-        text: `${data.notifiedSupplierCount ?? 0} onaylı tedarikçiye toplu RFQ mesajı gönderildi.`,
+        text: `${data.notifiedSupplierCount ?? 0} tedarikçiye talep gönderildi.`,
       });
       await onUpdated();
     } catch {
@@ -250,7 +250,7 @@ export default function RfqComparePanel({
           Talep Seçilmedi
         </h3>
         <p className="text-sm text-slate-500 mt-1 max-w-sm">
-          Sol listeden bir müşteri talebi seçerek tedarikçilere toplu RFQ
+          Sol listeden bir müşteri talebi seçerek tedarikçilere talep
           yayınlayabilir veya gelen teklifleri kâr marjı ile karşılaştırabilirsiniz.
         </p>
       </div>
@@ -416,7 +416,7 @@ export default function RfqComparePanel({
               </p>
               <p className="text-xs text-slate-600 mt-0.5">
                 Onaylı tedarikçilere marka eşleşmeli anlık WhatsApp &amp; Panel
-                RFQ bildirimi gönderin.
+                talep bildirimi gönderin.
               </p>
             </div>
             <button
@@ -429,7 +429,7 @@ export default function RfqComparePanel({
               <span>
                 {broadcasting
                   ? "Gönderiliyor..."
-                  : "Tedarikçilere Toplu Mesaj Gönder (RFQ)"}
+                  : "Tedarikçilere Sor"}
               </span>
             </button>
           </div>
