@@ -364,7 +364,7 @@ export default function SupplierApplicationPage() {
                           key={opt.value}
                           type="button"
                           onClick={() => setMonthlyStock(opt.value)}
-                          className={`px-4 py-2.5 rounded-xl border text-sm font-bold transition-all cursor-pointer ${
+                          className={`px-4 py-2.5 rounded-xl border text-sm font-bold transition-colors cursor-pointer ${
                             selected
                               ? "border-navy-900 bg-navy-900 text-white shadow-sm"
                               : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -401,7 +401,7 @@ export default function SupplierApplicationPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {submitting ? (
                     <>

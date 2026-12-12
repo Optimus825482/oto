@@ -10,3 +10,17 @@ Thumbs.db
 coverage/
 *.tsbuildinfo
 prisma/dist/
+
+# Runtime yüklenen görseller (kalıcı volume / nesne depolama dışında commit edilmez)
+public/uploads/*
+!public/uploads/.gitkeep
+
+# codebase-index cache (machine-local; do not commit)
+.claude/cache/codebase-index/
+
+# Local agent tooling & caches (machine-local; do not commit)
+.claude/
+.codex/
+.serena/
+graphify-out/
+AGENTS.md

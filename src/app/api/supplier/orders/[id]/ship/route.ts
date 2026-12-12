@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { generateCargoLabel, type CargoLabelResult } from "@/lib/adapters/cargo";
-import { sendNotification } from "@/lib/adapters/notifications";
+import { notifyAsync } from "@/lib/adapters/notifications";
 
 export async function POST(
   _request: Request,
@@ -91,7 +91,7 @@ export async function POST(
     data: { status: "SUPPLIER_SHIPPED" },
   });
 
-  await sendNotification({
+  notifyAsync({
     channel: "PANEL",
     recipient: "OPERATOR_HUB",
     template: "SUPPLIER_SHIPPED",

@@ -43,14 +43,14 @@ export function BrandSplash() {
     setFadingOut(false);
     setVisible(true);
 
-    // Total duration: 3.0 seconds (2.45s visible + 0.55s smooth fade-out)
+    // Toplam süre: 0.6 saniye (0.35s görünür + 0.25s yumuşak fade-out)
     const fadeTimer = window.setTimeout(() => {
       setFadingOut(true);
-    }, 2450);
+    }, 350);
 
     const hideTimer = window.setTimeout(() => {
       setVisible(false);
-    }, 3000);
+    }, 600);
 
     return () => {
       window.clearTimeout(fadeTimer);
@@ -62,14 +62,24 @@ export function BrandSplash() {
 
   const isAdmin = mode === "admin";
 
+  function skipSplash() {
+    setFadingOut(true);
+    window.setTimeout(() => setVisible(false), 300);
+  }
+
   return (
     <div
-      role="presentation"
-      onClick={() => {
-        setFadingOut(true);
-        window.setTimeout(() => setVisible(false), 250);
+      role="button"
+      tabIndex={0}
+      aria-label="Açılış ekranını geç"
+      onClick={skipSplash}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          skipSplash();
+        }
       }}
-      className={`no-print fixed inset-0 z-[150] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-[#0E315C] px-6 text-white transition-opacity duration-500 ${
+      className={`no-print fixed inset-0 z-[150] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-[#0E315C] px-6 text-white transition-opacity duration-300 ${
         fadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >
@@ -87,7 +97,7 @@ export function BrandSplash() {
       {/* Orange ambient glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute h-80 w-80 rounded-full bg-orange-500/20 blur-3xl"
+        className="pointer-events-none absolute h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(245,124,0,0.22),transparent_70%)]"
       />
 
       <div className="relative flex max-w-md flex-col items-center text-center animate-obp-splash-in">

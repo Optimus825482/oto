@@ -7,7 +7,8 @@ import { getSystemSettings } from "@/lib/settings";
 import { getPaymentProvider } from "@/lib/adapters/payment";
 import { normalizeTrPhone } from "@/lib/adapters/sms";
 import { findStockByCodes } from "@/lib/stock";
-import type { CheckoutDetails } from "@/lib/checkout";
+import { roundMoney } from "@/lib/money";
+import type { CheckoutDetails } from "@/lib/checkout-details";
 
 const payOfferSchema = z.object({
   fullName: z.string().trim().min(2, "Ad soyad alanı zorunludur."),
@@ -53,7 +54,7 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
     });
     if (!offer) return fail("Seçili tedarikçi teklifi bulunamadı.", 400);
     supplierId = offer.supplierId;
-    purchasePrice = offer.purchasePrice;
+    purchasePrice = roundMoney(offer.purchasePrice);
   } else {
     const code = inquiry.normalizedPartCode ?? "";
     if (!(await findStockByCodes([code])).has(code)) {
@@ -66,8 +67,10 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
   const core = settings.enableCoreExchange && parsed.data.coreExchangeRequested;
   const vinFee = vin ? settings.vinProgrammingFee : 0;
   const coreDiscount = core ? settings.coreDepositAmount : 0;
-  const amount =
-    Math.round(Math.max(500, inquiry.customerOfferPrice + vinFee - coreDiscount) * 100) / 100;
+  const amount = roundMoney(inquiry.customerOfferPrice + vinFee - coreDiscount);
+  if (amount <= 0) {
+    return fail("Ödenecek tutar sıfırdan büyük olmalıdır. Lütfen bizimle iletişime geçin.", 400);
+  }
 
   const details: CheckoutDetails = {
     supplierId,

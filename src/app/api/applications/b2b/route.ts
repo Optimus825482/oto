@@ -27,7 +27,7 @@ export async function POST(req: Request) {
   const settings = await getSystemSettings();
   if (!settings.enableB2bDealers) {
     return NextResponse.json(
-      { error: "B2B bayi başvuruları şu anda geçici olarak kapalıdır." },
+      { error: "B2B bayi başvuruları şu an kapalı." },
       { status: 403 }
     );
   }

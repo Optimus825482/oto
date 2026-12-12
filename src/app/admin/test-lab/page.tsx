@@ -336,7 +336,7 @@ export default function TestLabPage() {
                           <span className="font-mono text-xs font-bold text-navy-900">
                             {order.orderNo}
                           </span>
-                          <span className="font-mono text-[11px] text-slate-400">
+                          <span className="font-mono text-[11px] text-slate-500">
                             ({order.inquiry.code})
                           </span>
                         </div>
@@ -493,7 +493,7 @@ export default function TestLabPage() {
                       <button
                         type="button"
                         onClick={generateSealCode}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-600 hover:text-orange-700 cursor-pointer"
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-orange-700 hover:text-orange-800 cursor-pointer"
                       >
                         <Sparkles className="w-3 h-3" />
                         <span>Kod Üret</span>
@@ -581,7 +581,7 @@ export default function TestLabPage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => handleSubmitTest("PASS")}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-sm transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-60 cursor-pointer"
                   >
                     <ShieldCheck className="w-4 h-4 shrink-0" />
                     <span>✓ TEST BAŞARILI — Sertifika Üret &amp; Cariye İşle</span>
@@ -591,7 +591,7 @@ export default function TestLabPage() {
                     type="button"
                     disabled={submitting}
                     onClick={() => handleSubmitTest("FAIL")}
-                    className="inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold shadow-sm transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-60 cursor-pointer"
                   >
                     <ShieldAlert className="w-4 h-4 shrink-0" />
                     <span>✕ TEST BAŞARISIZ — Arızalı İşaretle &amp; İade Et</span>

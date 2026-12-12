@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { generateCargoLabel } from "@/lib/adapters/cargo";
-import { sendNotification } from "@/lib/adapters/notifications";
+import { notifyAsync } from "@/lib/adapters/notifications";
 
 export async function POST(
   _req: Request,
@@ -53,7 +53,7 @@ export async function POST(
     data: { status: "SHIPPED_TO_CUSTOMER" },
   });
 
-  await sendNotification({
+  notifyAsync({
     channel: "SMS",
     recipient: order.inquiry.customerPhone,
     template: "CUSTOMER_SHIPPED",

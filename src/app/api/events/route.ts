@@ -6,7 +6,9 @@ export const runtime = "nodejs";
 
 export async function GET(req: Request) {
   const user = await getSessionUser();
-  if (!user) return new Response("Unauthorized", { status: 401 });
+  if (!user) {
+    return new Response("Oturum açmanız gerekiyor.", { status: 401 });
+  }
 
   const enc = new TextEncoder();
   let cleanup = () => {};

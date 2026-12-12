@@ -5,6 +5,8 @@
   --color-navy-900: #0A2240;
   --color-navy-800: #11325C;
   --color-navy-700: #1B467A;
+  --color-orange-800: #8F3B00;
+  --color-orange-700: #B34A00;
   --color-orange-600: #E06B00;
   --color-orange-500: #F57C00;
   --color-orange-400: #FF9829;
@@ -33,6 +35,12 @@
   h1, h2, h3, h4 {
     font-family: var(--font-heading);
     letter-spacing: -0.02em;
+  }
+
+  /* Klavye kullanıcıları için görünür odak halkası (utility'ler öncelikli) */
+  :focus-visible {
+    outline: 2px solid var(--color-orange-500);
+    outline-offset: 2px;
   }
 }
 
@@ -86,7 +94,7 @@
 
 .animate-obp-progress {
   transform-origin: left center;
-  animation: obpProgressFill 2.55s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: obpProgressFill 0.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .animate-obp-orbit {
@@ -94,5 +102,141 @@
 }
 
 .animate-obp-shimmer {
-  animation: obpShimmerBar 1.4s ease-in-out infinite;
+  animation: obpShimmerBar 1.4s linear infinite;
+}
+
+@keyframes obpFadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  .animate-obp-splash-in,
+  .animate-obp-progress,
+  .animate-obp-orbit,
+  .animate-obp-shimmer {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    animation-timing-function: linear;
+    animation-fill-mode: forwards;
+    animation-name: obpFadeIn;
+    transform: none;
+  }
+}
+
+/* ---- Admin panel: tema, yoğunluk ve geçiş animasyonları ---- */
+@keyframes obpFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes obpDrawerIn {
+  from { opacity: 0; transform: translateX(24px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .data-\[state\=open\]\:animate-\[obpDrawerIn_220ms_cubic-bezier\(0\.23\,1\,0\.32\,1\)\] {
+    animation: none !important;
+  }
+}
+
+/* Açık tema: mevcut tasarım. Koyu tema: yalnızca admin kabuğu. */
+[data-admin-theme="dark"] .admin-shell {
+  background-color: #071426;
+  color: #e6edf7;
+}
+[data-admin-theme="dark"] .admin-shell .bg-white {
+  background-color: #0b1b2b;
+}
+[data-admin-theme="dark"] .admin-shell .bg-slate-50,
+[data-admin-theme="dark"] .admin-shell .bg-slate-50\/70,
+[data-admin-theme="dark"] .admin-shell .bg-slate-50\/80 {
+  background-color: #08172a;
+}
+[data-admin-theme="dark"] .admin-shell .bg-slate-100 {
+  background-color: #10263e;
+}
+[data-admin-theme="dark"] .admin-shell .text-navy-900,
+[data-admin-theme="dark"] .admin-shell .text-navy-950 {
+  color: #e6edf7;
+}
+[data-admin-theme="dark"] .admin-shell .text-slate-900,
+[data-admin-theme="dark"] .admin-shell .text-slate-800,
+[data-admin-theme="dark"] .admin-shell .text-slate-700 {
+  color: #c3d0e2;
+}
+[data-admin-theme="dark"] .admin-shell .text-slate-600,
+[data-admin-theme="dark"] .admin-shell .text-slate-500 {
+  color: #93a7bf;
+}
+[data-admin-theme="dark"] .admin-shell .border-slate-200 {
+  border-color: #1b3552;
+}
+[data-admin-theme="dark"] .admin-shell .border-slate-100 {
+  border-color: #142b45;
+}
+[data-admin-theme="dark"] .admin-shell input,
+[data-admin-theme="dark"] .admin-shell select,
+[data-admin-theme="dark"] .admin-shell textarea {
+  background-color: #0b1b2b;
+  border-color: #1b3552;
+  color: #e6edf7;
+}
+[data-admin-theme="dark"] .admin-shell input::placeholder,
+[data-admin-theme="dark"] .admin-shell textarea::placeholder {
+  color: #647d9b;
+}
+[data-admin-theme="dark"] .admin-shell table thead {
+  background-color: #0e2033;
+}
+[data-admin-theme="dark"] .admin-shell .divide-slate-100 > :not([hidden]) ~ :not([hidden]) {
+  border-color: #142b45;
+}
+[data-admin-theme="dark"] .admin-shell .shadow-2xs,
+[data-admin-theme="dark"] .admin-shell .shadow-xs,
+[data-admin-theme="dark"] .admin-shell .shadow-sm {
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+[data-admin-theme="dark"] .admin-shell .bg-orange-50 {
+  background-color: rgba(245, 124, 0, 0.16);
+}
+[data-admin-theme="dark"] .admin-shell .bg-emerald-50 {
+  background-color: rgba(16, 185, 129, 0.14);
+}
+[data-admin-theme="dark"] .admin-shell .bg-rose-50 {
+  background-color: rgba(244, 63, 94, 0.14);
+}
+[data-admin-theme="dark"] .admin-shell .bg-amber-50 {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+[data-admin-theme="dark"] .admin-shell .bg-sky-50 {
+  background-color: rgba(14, 165, 233, 0.14);
+}
+
+/* Sıkı yoğunluk: tablo ve kart boşlukları küçülür. */
+[data-admin-density="compact"] .admin-shell table th,
+[data-admin-density="compact"] .admin-shell table td {
+  padding-top: 0.45rem;
+  padding-bottom: 0.45rem;
+}
+[data-admin-density="compact"] .admin-shell .space-y-6 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 1rem;
+}
+[data-admin-density="compact"] .admin-shell .space-y-4 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.75rem;
+}
+[data-admin-density="compact"] .admin-shell .p-5 {
+  padding: 0.875rem;
+}
+[data-admin-density="compact"] .admin-shell .p-6 {
+  padding: 1rem;
 }

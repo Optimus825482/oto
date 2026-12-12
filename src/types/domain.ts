@@ -32,7 +32,10 @@ export const INQUIRY_STATUS_LABELS: Record<string, string> = {
 };
 
 export function formatTRY(amount: number): string {
-  return new Intl.NumberFormat("tr-TR", {
-    maximumFractionDigits: 0,
-  }).format(Math.round(amount)) + " ₺";
+  return (
+    new Intl.NumberFormat("tr-TR", {
+      minimumFractionDigits: 0,
+      maximumFractionDigits: 2,
+    }).format(amount) + " ₺"
+  );
 }

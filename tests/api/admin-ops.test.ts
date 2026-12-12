@@ -77,7 +77,7 @@ describe("Admin Operations APIs", () => {
         status: 401,
       });
 
-      const res = await getInquiries();
+      const res = await getInquiries(new Request("http://localhost/api/admin/inquiries"));
       expect(res.status).toBe(401);
       const data = await res.json();
       expect(data.error).toBeDefined();
@@ -97,7 +97,7 @@ describe("Admin Operations APIs", () => {
         "TECHNICIAN",
       ]);
 
-      const ordersRes = await getOrders();
+      const ordersRes = await getOrders(new Request("http://localhost/api/admin/orders"));
       expect(ordersRes.status).toBe(403);
 
       const labReq = new Request("http://localhost/api/admin/orders/ord-1/test-lab", {

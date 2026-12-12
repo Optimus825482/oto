@@ -7,6 +7,7 @@ import {
   Clock,
   Copy,
   ExternalLink,
+  Image as ImageIcon,
   MapPin,
   MessageSquareText,
   Send,
@@ -15,6 +16,7 @@ import {
   Star,
   Truck,
   User,
+  X,
 } from "lucide-react";
 import { calculateCustomerPrice } from "@/lib/pricing";
 import {
@@ -31,6 +33,7 @@ export interface AdminSupplierOffer {
   shippingDays: number;
   conditionNote: string;
   photoUrl: string | null;
+  photoUrls?: string[];
   status: "PENDING" | "ACCEPTED" | "REJECTED";
   createdAt: string;
   supplier: {
@@ -56,6 +59,7 @@ export interface AdminInquiry {
   category: string;
   brand: string | null;
   photoUrl: string | null;
+  photoUrls?: string[];
   note: string | null;
   status: string;
   selectedOfferId: string | null;
@@ -78,6 +82,12 @@ interface RfqComparePanelProps {
   onUpdated: () => Promise<void> | void;
 }
 
+/** Teklifin gerçek parça görselleri (yeni alan yoksa eski tekil alan düşer). */
+function offerPhotos(offer: AdminSupplierOffer): string[] {
+  if (offer.photoUrls && offer.photoUrls.length > 0) return offer.photoUrls;
+  return offer.photoUrl ? [offer.photoUrl] : [];
+}
+
 const CATEGORY_MAP = new Map(PART_CATEGORIES.map((c) => [c.code, c.label]));
 
 export default function RfqComparePanel({
@@ -96,6 +106,7 @@ export default function RfqComparePanel({
   const [directPrice, setDirectPrice] = useState("");
   const [sendingPrice, setSendingPrice] = useState(false);
   const [originUrl, setOriginUrl] = useState<string>("https://otobeyinpazari.com");
+  const [photoViewer, setPhotoViewer] = useState<string[] | null>(null);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -419,7 +430,7 @@ export default function RfqComparePanel({
               type="button"
               onClick={handleBroadcast}
               disabled={broadcasting}
-              className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold shadow-sm transition-colors disabled:opacity-60 cursor-pointer"
+              className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold shadow-sm transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-60 cursor-pointer"
             >
               <Send className="w-4 h-4" />
               <span>
@@ -507,7 +518,7 @@ export default function RfqComparePanel({
                     key={offer.id}
                     type="button"
                     onClick={() => setSelectedOfferId(offer.id)}
-                    className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
+                    className={`text-left rounded-2xl border p-4 transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer ${
                       isSelected
                         ? "border-orange-500 bg-orange-50/50 ring-2 ring-orange-500/20"
                         : "border-slate-200 bg-white hover:border-navy-700/40 hover:bg-slate-50/70"
@@ -527,7 +538,7 @@ export default function RfqComparePanel({
                             <Star className="w-3 h-3 fill-amber-400 text-amber-500" />
                             {offer.supplier.rating.toFixed(1)}
                           </span>
-                          <span className="text-[11px] text-slate-400">
+                          <span className="text-[11px] text-slate-500">
                             ({offer.supplier.totalDelivered} teslimat)
                           </span>
                         </div>
@@ -547,6 +558,27 @@ export default function RfqComparePanel({
                       {offer.conditionNote}
                     </p>
 
+                    {offerPhotos(offer).length > 0 && (
+                      <div className="mt-2.5 flex items-center gap-2">
+                        <div className="flex gap-1.5">
+                          {offerPhotos(offer).slice(0, 3).map((photo, index) => (
+                            <img
+                              key={`${photo}-${index}`}
+                              src={photo}
+                              alt=""
+                              loading="lazy"
+                              decoding="async"
+                              className="h-12 w-12 rounded-lg border border-slate-200 object-cover"
+                            />
+                          ))}
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700">
+                          <ImageIcon className="h-3.5 w-3.5" />
+                          Görselli teklif
+                        </span>
+                      </div>
+                    )}
+
                     <div className="mt-2.5 flex items-center justify-between text-[11px]">
                       <span
                         className={`px-2 py-0.5 rounded-full font-semibold ${
@@ -564,7 +596,7 @@ export default function RfqComparePanel({
                             : "Beklemede"}
                       </span>
                       {isSelected && (
-                        <span className="font-bold text-orange-600">
+                        <span className="font-bold text-orange-700">
                           ✓ Seçili
                         </span>
                       )}
@@ -593,6 +625,17 @@ export default function RfqComparePanel({
               </span>
             </div>
 
+            {offerPhotos(selectedOffer).length > 0 && (
+              <button
+                type="button"
+                onClick={() => setPhotoViewer(offerPhotos(selectedOffer))}
+                className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-navy-900 transition-[border-color,transform] duration-150 hover:border-orange-500 active:scale-[0.97] cursor-pointer"
+              >
+                <ImageIcon className="h-4 w-4 text-orange-600" />
+                Gerçek Parça Görsellerini İncele ({offerPhotos(selectedOffer).length})
+              </button>
+            )}
+
             <div>
               <input
                 type="range"
@@ -604,7 +647,7 @@ export default function RfqComparePanel({
                 disabled={isLockedToOrder}
                 className="w-full accent-orange-500 cursor-pointer disabled:opacity-50"
               />
-              <div className="flex justify-between text-[11px] text-slate-400 font-medium mt-1">
+              <div className="flex justify-between text-[11px] text-slate-500 font-medium mt-1">
                 <span>%10 (Rekabetçi)</span>
                 <span>%22 (Standart)</span>
                 <span>%35</span>
@@ -693,7 +736,7 @@ export default function RfqComparePanel({
                 type="button"
                 onClick={handleSelectOffer}
                 disabled={sendingOffer || isLockedToOrder}
-                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-bold shadow-sm transition-colors disabled:opacity-50 cursor-pointer"
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-navy-900 hover:bg-navy-800 text-white text-sm font-bold shadow-sm transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50 cursor-pointer"
               >
                 <Send className="w-4 h-4 text-orange-400" />
                 <span>
@@ -704,6 +747,38 @@ export default function RfqComparePanel({
                       : "Seçili Tedarikçiyi Onayla & Müşteriye SMS Gönder"}
                 </span>
               </button>
+            </div>
+          </div>
+        )}
+
+        {photoViewer && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Tedarikçi parça görselleri"
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-navy-950/90 p-4"
+            onClick={() => setPhotoViewer(null)}
+          >
+            <button
+              type="button"
+              onClick={() => setPhotoViewer(null)}
+              aria-label="Görselleri kapat"
+              className="absolute right-4 top-4 rounded-lg bg-white/10 p-2 text-white hover:bg-white/20 transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
+            <div
+              className="flex max-h-[85vh] max-w-4xl flex-wrap items-center justify-center gap-3 overflow-y-auto"
+              onClick={(event) => event.stopPropagation()}
+            >
+              {photoViewer.map((photo, index) => (
+                <img
+                  key={`${photo}-${index}`}
+                  src={photo}
+                  alt={`Parça görseli ${index + 1}`}
+                  className="max-h-[70vh] max-w-full rounded-xl object-contain"
+                />
+              ))}
             </div>
           </div>
         )}

@@ -22,6 +22,7 @@ import {
 import { Header } from "@/components/storefront/Header";
 import { OrderTimeline } from "@/components/storefront/OrderTimeline";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
+import { PhotoGallery } from "@/components/ui/PhotoGallery";
 import {
   INQUIRY_STATUS_LABELS,
   PART_CATEGORIES,
@@ -38,6 +39,7 @@ interface InquiryTrackingData {
   paymentToken: string | null;
   createdAt: string;
   updatedAt: string;
+  photos: string[];
   order: {
     orderNo: string;
     status: string;
@@ -64,18 +66,51 @@ export default function TrackingDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+  const [returnReason, setReturnReason] = useState("");
+  const [returnSubmitting, setReturnSubmitting] = useState(false);
+  const [returnError, setReturnError] = useState<string | null>(null);
+  const [returnDone, setReturnDone] = useState(false);
+
+  async function handleReturnRequest() {
+    if (!data) return;
+    setReturnSubmitting(true);
+    setReturnError(null);
+    try {
+      const res = await fetch(
+        `/api/inquiries/${encodeURIComponent(data.code)}/return`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: returnReason.trim() || undefined }),
+        }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setReturnError(json.error || "İade talebi oluşturulamadı.");
+        return;
+      }
+      setReturnDone(true);
+      await fetchTracking(data.code);
+    } catch {
+      setReturnError("Bağlantı hatası oluştu. Lütfen tekrar deneyiniz.");
+    } finally {
+      setReturnSubmitting(false);
+    }
+  }
+
   async function fetchTracking(targetCode: string) {
     if (!targetCode) return;
     setLoading(true);
     setError(null);
     try {
-      const [res] = await Promise.all([
-        fetch(`/api/inquiries?code=${encodeURIComponent(targetCode)}`),
-        new Promise((resolve) => window.setTimeout(resolve, 1800)),
-      ]);
+      const res = await fetch(`/api/inquiries?code=${encodeURIComponent(targetCode)}`);
       const json = await res.json();
       if (!res.ok) {
-        setError(json.error || "Takip kaydı bulunamadı.");
+        setError(
+          res.status === 404
+            ? "Bu takip koduna ait talep bulunamadı. Kodu SMS'te geldiği şekliyle kontrol ediniz."
+            : json.error || "Takip bilgileri şu an alınamıyor. Lütfen tekrar deneyiniz."
+        );
         setData(null);
         return;
       }
@@ -149,8 +184,13 @@ export default function TrackingDetailPage() {
             </div>
             <div className="space-y-1">
               <h1 className="text-lg font-extrabold text-navy-900">
-                Kayıt Bulunamadı ({rawCode})
+                Takip Kaydı Bulunamadı
               </h1>
+              {rawCode && (
+                <p className="text-xs font-mono text-slate-500">
+                  Sorgulanan kod: {rawCode}
+                </p>
+              )}
               <p className="text-sm text-slate-600">
                 {error || "Girdiğiniz takip koduna ait talep bulunamadı."}
               </p>
@@ -158,13 +198,13 @@ export default function TrackingDetailPage() {
             <div className="flex flex-wrap items-center justify-center gap-3">
               <Link
                 href="/takip"
-                className="px-5 py-2.5 rounded-xl bg-navy-900 text-white text-sm font-bold"
+                className="px-5 py-2.5 rounded-xl bg-navy-900 text-white text-sm font-bold transition-transform duration-150 ease-out active:scale-[0.97]"
               >
                 Tekrar Ara
               </Link>
               <Link
                 href="/"
-                className="px-5 py-2.5 rounded-xl bg-orange-500 text-white text-sm font-bold"
+                className="px-5 py-2.5 rounded-xl bg-orange-500 text-white text-sm font-bold transition-[transform,background-color] duration-150 ease-out hover:bg-orange-600 active:scale-[0.97]"
               >
                 Yeni Talep Oluştur
               </Link>
@@ -231,6 +271,71 @@ export default function TrackingDetailPage() {
                     </Link>
                   )}
                 </div>
+                {/* 14 gün iade hakkı */}
+                {data.status === "DELIVERED" && !returnDone && (
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-4">
+                    <p className="text-sm font-bold text-navy-900">
+                      14 gün içinde koşulsuz iade hakkınız var
+                    </p>
+                    <p className="mt-1 text-xs text-slate-600">
+                      {data.order?.returnDeadlineAt
+                        ? `Son iade tarihi: ${new Date(
+                            data.order.returnDeadlineAt
+                          ).toLocaleDateString("tr-TR")}.`
+                        : "Teslimattan itibaren 14 gün içinde iade talebi oluşturabilirsiniz."}{" "}
+                      İade kargo kodu SMS ile iletilir.
+                    </p>
+                    <label
+                      htmlFor="return-reason"
+                      className="mt-3 block text-xs font-semibold text-slate-700"
+                    >
+                      İade nedeni (opsiyonel)
+                    </label>
+                    <textarea
+                      id="return-reason"
+                      value={returnReason}
+                      onChange={(e) => setReturnReason(e.target.value)}
+                      maxLength={500}
+                      rows={2}
+                      placeholder="Örn. parça aracıma uymadı"
+                      className="mt-1 w-full rounded-lg border border-amber-200 bg-white px-3 py-2 text-sm text-navy-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                    />
+                    {returnError && (
+                      <p role="alert" className="mt-2 text-xs font-semibold text-rose-700">
+                        {returnError}
+                      </p>
+                    )}
+                    <button
+                      type="button"
+                      onClick={handleReturnRequest}
+                      disabled={returnSubmitting}
+                      className="mt-2 inline-flex items-center gap-2 rounded-lg bg-amber-600 px-4 py-2.5 text-xs font-bold text-white transition-[background-color,transform] duration-150 hover:bg-amber-700 active:scale-[0.97] disabled:opacity-50"
+                    >
+                      {returnSubmitting ? (
+                        <Loader2 className="h-4 w-4 animate-spin" />
+                      ) : (
+                        <RefreshCw className="h-4 w-4" />
+                      )}
+                      <span>
+                        {returnSubmitting
+                          ? "İade talebi gönderiliyor..."
+                          : "İade Talebi Oluştur"}
+                      </span>
+                    </button>
+                  </div>
+                )}
+
+                {data.status === "RETURN_REQUESTED" && (
+                  <div className="mt-4 rounded-xl border border-sky-200 bg-sky-50 p-4">
+                    <p className="text-sm font-bold text-sky-900">
+                      İade talebiniz alındı
+                    </p>
+                    <p className="mt-1 text-xs text-sky-800">
+                      İade kargo kodu SMS ile gönderilecek. Parçayı 14 gün içinde
+                      kargoya vermeniz yeterli.
+                    </p>
+                  </div>
+                )}
               </div>
 
               {/* Part & VIN Details Grid (Zero supplier identity or purchase price) */}
@@ -298,6 +403,24 @@ export default function TrackingDetailPage() {
                 </div>
               </div>
             </section>
+
+            {/* Tedarikçi gerçek parça görseli */}
+            {data.photos && data.photos.length > 0 && (
+              <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="text-base font-extrabold text-navy-900">
+                    Gerçek Parça Görseli
+                  </h2>
+                  <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+                    Tedarikçi tarafından yüklendi
+                  </span>
+                </div>
+                <PhotoGallery
+                  photos={data.photos}
+                  alt={`${data.partCode ?? data.code} gerçek parça fotoğrafı`}
+                />
+              </section>
+            )}
 
             {/* 8-Step Visual Stepper */}
             <OrderTimeline status={data.status} />

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { PaymentTxnStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getPaymentProvider } from "@/lib/adapters/payment";
 import { completePayment } from "@/lib/checkout";
@@ -16,23 +17,38 @@ export async function POST(req: Request) {
   if (!payment?.inquiry.paymentToken) return redirect("/");
 
   const page = `/teklif/${payment.inquiry.paymentToken}`;
-  const provider = getPaymentProvider();
+  let provider: ReturnType<typeof getPaymentProvider>;
+  try {
+    provider = getPaymentProvider();
+  } catch (err) {
+    console.error("Payment provider unavailable:", err);
+    return redirect(`${page}?odeme=inceleniyor`);
+  }
   // Mod değiştiyse eski oturum geçersizdir (test ödemesi canlıda sayılmaz).
   if (payment.provider !== provider.name) return redirect(`${page}?odeme=basarisiz`);
-  if (payment.status !== "PENDING") return redirect(page);
+  if (payment.status !== PaymentTxnStatus.PENDING) return redirect(page);
+
+  // mockResult yalnızca mock sağlayıcıda ve production dışında dikkate alınır.
+  const mockResult =
+    provider.name === "mock" && process.env.NODE_ENV !== "production"
+      ? String(form?.get("mockResult") ?? "")
+      : undefined;
 
   try {
     const result = await provider.retrieve(
       token,
       { paymentId: payment.id, amount: payment.amount },
-      String(form?.get("mockResult") ?? "")
+      mockResult
     );
     if (result.status === "SUCCESS") {
       await completePayment(payment, result.paymentRef);
       return redirect(`${page}?odeme=basarili`);
     }
     if (result.status === "FAILURE") {
-      await prisma.payment.update({ where: { id: payment.id }, data: { status: "FAILED" } });
+      await prisma.payment.update({
+        where: { id: payment.id },
+        data: { status: PaymentTxnStatus.FAILED },
+      });
       return redirect(`${page}?odeme=basarisiz`);
     }
     return redirect(`${page}?odeme=inceleniyor`);

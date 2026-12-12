@@ -5,7 +5,8 @@ import { PartCategory, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { decodeVin, normalizePartCode, type VinDecodeResult } from "@/lib/vin";
-import { sendNotification } from "@/lib/adapters/notifications";
+import { notifyAsync } from "@/lib/adapters/notifications";
+import { saveImageFromDataUrl } from "@/lib/images";
 
 const createInquirySchema = z.object({
   customerName: z.string().trim().optional(),
@@ -25,7 +26,28 @@ const createInquirySchema = z.object({
   brand: z.string().trim().optional(),
   note: z.string().trim().optional(),
   photoUrl: z.string().trim().optional(),
+  photoDataUrl: z.string().optional(),
 });
+
+/** Public görsel yüklemesi için IP başına basit limit (tek instance). */
+const UPLOAD_WINDOW_MS = 60 * 60 * 1000;
+const UPLOAD_MAX_PER_WINDOW = 10;
+const uploadAttempts = new Map<string, { count: number; resetAt: number }>();
+
+function checkUploadRateLimit(ip: string): boolean {
+  const now = Date.now();
+  for (const [key, value] of uploadAttempts) {
+    if (value.resetAt <= now) uploadAttempts.delete(key);
+  }
+  const current = uploadAttempts.get(ip);
+  if (!current) {
+    uploadAttempts.set(ip, { count: 1, resetAt: now + UPLOAD_WINDOW_MS });
+    return true;
+  }
+  if (current.count >= UPLOAD_MAX_PER_WINDOW) return false;
+  current.count += 1;
+  return true;
+}
 
 function generateInquiryCode(): string {
   const digits = crypto.randomInt(100000, 999999);
@@ -84,6 +106,32 @@ export async function POST(req: Request) {
   const resolvedBrand = data.brand || decodedVin?.brand || null;
   const code = generateInquiryCode();
 
+  let savedPhotos: string[] = [];
+  if (data.photoDataUrl) {
+    const ip =
+      req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+    if (!checkUploadRateLimit(ip)) {
+      return NextResponse.json(
+        { error: "Çok fazla görsel yüklemesi. Lütfen daha sonra tekrar deneyin." },
+        { status: 429 }
+      );
+    }
+    try {
+      const url = await saveImageFromDataUrl(data.photoDataUrl, "inquiry");
+      savedPhotos = [url];
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? err.message
+              : "Görsel yüklenemedi. Lütfen farklı bir fotoğraf deneyin.",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
   const inquiry = await prisma.inquiry.create({
     data: {
       code,
@@ -99,13 +147,14 @@ export async function POST(req: Request) {
       category: data.category ?? PartCategory.ECU,
       brand: resolvedBrand,
       note: data.note || null,
-      photoUrl: data.photoUrl || null,
+      photoUrl: savedPhotos[0] ?? data.photoUrl ?? null,
+      photoUrls: savedPhotos,
       status: "NEW",
     },
   });
 
   try {
-    await sendNotification({
+    notifyAsync({
       channel: "SMS",
       recipient: inquiry.customerPhone,
       template: "INQUIRY_CREATED",
@@ -157,6 +206,9 @@ export async function GET(req: Request) {
       paymentToken: true,
       createdAt: true,
       updatedAt: true,
+      selectedOffer: {
+        select: { photoUrl: true, photoUrls: true },
+      },
       order: {
         select: {
           orderNo: true,
@@ -197,6 +249,13 @@ export async function GET(req: Request) {
       paymentToken: inquiry.paymentToken,
       createdAt: inquiry.createdAt,
       updatedAt: inquiry.updatedAt,
+      photos: inquiry.selectedOffer
+        ? inquiry.selectedOffer.photoUrls.length > 0
+          ? inquiry.selectedOffer.photoUrls
+          : inquiry.selectedOffer.photoUrl
+            ? [inquiry.selectedOffer.photoUrl]
+            : []
+        : [],
       order: inquiry.order
         ? {
             orderNo: inquiry.order.orderNo,

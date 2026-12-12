@@ -55,7 +55,10 @@ export default function CompanyPage() {
     <div className="space-y-5 max-w-2xl">
       <div>
         <h1 className="text-xl font-extrabold text-navy-900">Firma Bilgileri</h1>
-        <p className="text-sm text-slate-500">Sitenin alt kısmında ve müşteri mesajlarında kullanılır.</p>
+        <p className="text-sm text-slate-500">
+          Sitenin alt kısmında, müşteri mesajlarında ve tedarikçi sevk
+          etiketlerinde kullanılır.
+        </p>
       </div>
       <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
         {FIELDS.map((f) => (

@@ -533,7 +533,7 @@ export default function SuppliersAndCatalogPage() {
                         </div>
 
                         <div className="text-right">
-                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                          <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                             Cari Bakiye
                           </p>
                           <p className="text-lg font-extrabold text-navy-900">
@@ -554,7 +554,7 @@ export default function SuppliersAndCatalogPage() {
                             </span>
                           ))
                         ) : (
-                          <span className="text-xs text-slate-400">
+                          <span className="text-xs text-slate-500">
                             Tüm markalar
                           </span>
                         )}
@@ -608,7 +608,7 @@ export default function SuppliersAndCatalogPage() {
                           type="button"
                           disabled={isBusy}
                           onClick={() => handlePayout(sup)}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer disabled:opacity-50"
+                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs font-bold shadow-xs transition-[background-color,transform] duration-150 active:scale-[0.97] cursor-pointer disabled:opacity-50"
                         >
                           <Wallet className="w-3.5 h-3.5" />
                           <span>Hakediş Öde ({formatTRY(sup.balance)})</span>
@@ -738,7 +738,7 @@ export default function SuppliersAndCatalogPage() {
                 <Plus className="w-4 h-4 text-orange-500" />
                 <span>Yeni OEM / Parça Ekle</span>
               </h2>
-              <span className="text-xs text-slate-400">
+              <span className="text-xs text-slate-500">
                 Çapraz kodları virgülle ayırın
               </span>
             </div>
@@ -884,7 +884,7 @@ export default function SuppliersAndCatalogPage() {
               <button
                 type="submit"
                 disabled={creatingPart}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold shadow-xs transition-colors disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-sm font-bold shadow-xs transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>{creatingPart ? "Ekleniyor..." : "Kataloğa Ekle"}</span>
@@ -980,7 +980,7 @@ export default function SuppliersAndCatalogPage() {
                                 </span>
                               ))
                             ) : (
-                              <span className="text-slate-400">—</span>
+                              <span className="text-slate-500">—</span>
                             )}
                           </div>
                         </td>

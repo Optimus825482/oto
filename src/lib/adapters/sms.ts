@@ -1,6 +1,8 @@
+import { getIntegrationSettings, type IntegrationSettingsDTO } from "@/lib/settings";
+
 /**
- * SMS sağlayıcı arayüzü. SMS_PROVIDER=netgsm ve NETGSM_* değişkenleri
- * tanımlanana kadar mesajlar gönderilmez, yalnızca sunucu loguna yazılır.
+ * SMS sağlayıcı arayüzü. Entegrasyon ayarlarında (DB veya .env) Netgsm
+ * yapılandırılmadıysa mesajlar gönderilmez, yalnızca sunucu loguna yazılır.
  */
 export type SmsStatus = "SENT" | "FAILED" | "SANDBOX_SENT";
 
@@ -21,34 +23,44 @@ export function normalizeTrPhone(raw: string): string {
 }
 
 // Netgsm REST v2: https://www.netgsm.com.tr/dokuman/
-const netgsmProvider: SmsProvider = {
-  async send(phone, message) {
-    const { NETGSM_USERCODE, NETGSM_PASSWORD, NETGSM_HEADER } = process.env;
-    if (!NETGSM_USERCODE || !NETGSM_PASSWORD || !NETGSM_HEADER) {
-      console.error("[SMS] Netgsm bilgileri eksik (NETGSM_USERCODE/PASSWORD/HEADER).");
+function createNetgsmProvider(settings: IntegrationSettingsDTO): SmsProvider {
+  return {
+    async send(phone, message) {
+      const auth = Buffer.from(
+        `${settings.netgsmUserCode}:${settings.netgsmPassword}`
+      ).toString("base64");
+      const res = await fetch("https://api.netgsm.com.tr/sms/rest/v2/send", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Basic ${auth}` },
+        body: JSON.stringify({
+          msgheader: settings.netgsmHeader,
+          messages: [{ msg: message, no: normalizeTrPhone(phone) }],
+          encoding: "TR",
+          iysfilter: "0", // bilgilendirme SMS'i, ticari ileti değil
+        }),
+        signal: AbortSignal.timeout(8000),
+      });
+      const data = (await res.json().catch(() => null)) as { code?: string } | null;
+      if (res.ok && data?.code === "00") return "SENT";
+      console.error(`[SMS] Netgsm hata: HTTP ${res.status}, kod ${data?.code ?? "-"}`);
       return "FAILED";
-    }
-    const auth = Buffer.from(`${NETGSM_USERCODE}:${NETGSM_PASSWORD}`).toString("base64");
-    const res = await fetch("https://api.netgsm.com.tr/sms/rest/v2/send", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Basic ${auth}` },
-      body: JSON.stringify({
-        msgheader: NETGSM_HEADER,
-        messages: [{ msg: message, no: normalizeTrPhone(phone) }],
-        encoding: "TR",
-        iysfilter: "0", // bilgilendirme SMS'i, ticari ileti değil
-      }),
-      signal: AbortSignal.timeout(8000),
-    });
-    const data = (await res.json().catch(() => null)) as { code?: string } | null;
-    if (res.ok && data?.code === "00") return "SENT";
-    console.error(`[SMS] Netgsm hata: HTTP ${res.status}, kod ${data?.code ?? "-"}`);
-    return "FAILED";
-  },
-};
+    },
+  };
+}
 
 export async function sendSms(phone: string, message: string): Promise<SmsStatus> {
-  const provider = process.env.SMS_PROVIDER === "netgsm" ? netgsmProvider : consoleProvider;
+  const settings = await getIntegrationSettings();
+  const netgsmReady = Boolean(
+    settings.netgsmUserCode && settings.netgsmPassword && settings.netgsmHeader
+  );
+  if (settings.smsProvider === "netgsm" && !netgsmReady) {
+    console.warn("[SMS] Netgsm seçili ancak kullanıcı kodu/şifre/başlık eksik; sandbox kullanılıyor.");
+  }
+
+  const provider =
+    settings.smsProvider === "netgsm" && netgsmReady
+      ? createNetgsmProvider(settings)
+      : consoleProvider;
   try {
     return await provider.send(phone, message);
   } catch (err) {

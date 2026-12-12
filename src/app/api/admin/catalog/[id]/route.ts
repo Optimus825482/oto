@@ -3,7 +3,9 @@ import { PartCategory, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { invalidateCatalogStats } from "@/lib/catalog-stats";
 import { normalizePartCode } from "@/lib/vin";
+import { saveImageFromDataUrl } from "@/lib/images";
 
 const optionalNullableString = z
   .string()
@@ -33,6 +35,8 @@ const updateCatalogPartSchema = z.object({
       z.coerce.number().positive().nullable().optional()
     ),
   isFeatured: z.boolean().optional(),
+  imageDataUrl: z.string().optional(),
+  removeImage: z.boolean().optional(),
 });
 
 export async function PATCH(
@@ -97,6 +101,27 @@ export async function PATCH(
   }
   if (data.isFeatured !== undefined) updateData.isFeatured = data.isFeatured;
 
+  if (data.imageDataUrl) {
+    try {
+      updateData.imageUrl = await saveImageFromDataUrl(
+        data.imageDataUrl,
+        "catalog"
+      );
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? err.message
+              : "Görsel yüklenemedi. Lütfen farklı bir fotoğraf deneyin.",
+        },
+        { status: 400 }
+      );
+    }
+  } else if (data.removeImage) {
+    updateData.imageUrl = null;
+  }
+
   if (Object.keys(updateData).length === 0) {
     return NextResponse.json(
       { error: "Güncellenecek alan belirtilmedi." },
@@ -109,6 +134,7 @@ export async function PATCH(
     data: updateData,
   });
 
+  invalidateCatalogStats();
   return NextResponse.json({ part });
 }
 

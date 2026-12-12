@@ -33,7 +33,7 @@ export function BrandLoadingScreen({
       {/* Ambient glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute h-72 w-72 rounded-full bg-orange-500/20 blur-3xl"
+        className="pointer-events-none absolute h-72 w-72 rounded-full bg-[radial-gradient(circle,rgba(245,124,0,0.22),transparent_70%)]"
       />
 
       <div className="relative flex flex-col items-center text-center animate-obp-splash-in">

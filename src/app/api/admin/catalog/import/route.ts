@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { PartCategory } from "@prisma/client";
 import { prisma } from "@/lib/db";
+import { invalidateCatalogStats } from "@/lib/catalog-stats";
 import { requireRole } from "@/lib/auth";
 import { normalizePartCode } from "@/lib/vin";
 
@@ -357,6 +358,7 @@ export async function POST(request: NextRequest) {
     }
 
     const result = await upsertCatalogItems(items, skipped);
+    invalidateCatalogStats();
     return NextResponse.json({
       ok: true,
       ...result,
@@ -375,6 +377,7 @@ export async function POST(request: NextRequest) {
   }
 
   const result = await upsertCatalogItems(parsedJson.data.items, 0);
+  invalidateCatalogStats();
   return NextResponse.json({
     ok: true,
     ...result,

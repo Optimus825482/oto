@@ -56,6 +56,10 @@ describe("Supplier Portal APIs", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mockRequireRole.mockResolvedValue(SUPPLIER_SESSION);
+    // Onaylı tedarikçi profili varsayılanı (onay kontrolü için gerçek veri şekli).
+    mockPrisma.supplierProfile.findUnique.mockResolvedValue({
+      isApproved: true,
+    });
   });
 
   describe("RBAC & Authentication", () => {
@@ -65,7 +69,7 @@ describe("Supplier Portal APIs", () => {
         status: 401,
       });
 
-      const rfqRes = await getRfqs();
+      const rfqRes = await getRfqs(new Request("http://localhost/api/supplier/rfqs"));
       expect(rfqRes.status).toBe(401);
 
       const offerRes = await postOffer(
@@ -76,7 +80,7 @@ describe("Supplier Portal APIs", () => {
       );
       expect(offerRes.status).toBe(401);
 
-      const ordersRes = await getOrders();
+      const ordersRes = await getOrders(new Request("http://localhost/api/supplier/orders"));
       expect(ordersRes.status).toBe(401);
 
       const shipRes = await shipOrder(
@@ -87,7 +91,7 @@ describe("Supplier Portal APIs", () => {
       );
       expect(shipRes.status).toBe(401);
 
-      const ledgerRes = await getLedger();
+      const ledgerRes = await getLedger(new Request("http://localhost/api/supplier/ledger"));
       expect(ledgerRes.status).toBe(401);
     });
 
@@ -97,7 +101,7 @@ describe("Supplier Portal APIs", () => {
         status: 403,
       });
 
-      const rfqRes = await getRfqs();
+      const rfqRes = await getRfqs(new Request("http://localhost/api/supplier/rfqs"));
       expect(rfqRes.status).toBe(403);
       expect(mockRequireRole).toHaveBeenCalledWith(["SUPPLIER"]);
 
@@ -108,7 +112,7 @@ describe("Supplier Portal APIs", () => {
         },
       });
 
-      const ledgerRes = await getLedger();
+      const ledgerRes = await getLedger(new Request("http://localhost/api/supplier/ledger"));
       expect(ledgerRes.status).toBe(403);
     });
   });
@@ -153,7 +157,7 @@ describe("Supplier Portal APIs", () => {
         },
       ]);
 
-      const res = await getRfqs();
+      const res = await getRfqs(new Request("http://localhost/api/supplier/rfqs"));
       expect(res.status).toBe(200);
 
       expect(mockPrisma.inquiry.findMany).toHaveBeenCalledWith(
@@ -264,6 +268,7 @@ describe("Supplier Portal APIs", () => {
           shippingDays: 1,
           conditionNote: "Orijinal sökme garantili",
           photoUrl: null,
+          photoUrls: [],
         },
         update: {
           purchasePrice: 7500,
@@ -327,7 +332,7 @@ describe("Supplier Portal APIs", () => {
         },
       ]);
 
-      const res = await getOrders();
+      const res = await getOrders(new Request("http://localhost/api/supplier/orders"));
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data.orders).toHaveLength(1);
@@ -447,7 +452,7 @@ describe("Supplier Portal APIs", () => {
         },
       ]);
 
-      const res = await getLedger();
+      const res = await getLedger(new Request("http://localhost/api/supplier/ledger"));
       expect(res.status).toBe(200);
 
       const data = await res.json();

@@ -15,9 +15,17 @@ export interface SessionPayload {
 }
 
 function getJwtSecret(): Uint8Array {
-  const secret =
-    process.env.JWT_SECRET ||
-    "otobeyinpazari-local-dev-secret-key-2026-change-in-prod";
+  const secret = process.env.JWT_SECRET;
+  if (!secret) {
+    if (process.env.NODE_ENV === "production") {
+      throw new Error(
+        "JWT_SECRET ortam değişkeni tanımlı değil. Production ortamında oturum imzalama için JWT_SECRET zorunludur."
+      );
+    }
+    return new TextEncoder().encode(
+      "otobeyinpazari-local-dev-secret-key-2026-change-in-prod"
+    );
+  }
   return new TextEncoder().encode(secret);
 }
 
@@ -77,24 +85,40 @@ export async function getSessionUser(): Promise<SessionPayload | null> {
 export async function requireRole(
   allowedRoles: UserRole[]
 ): Promise<{ user: SessionPayload } | { error: string; status: 401 | 403 }> {
-  const user = await getSessionUser();
-  if (!user) {
+  const session = await getSessionUser();
+  if (!session) {
     return { error: "Oturum açmanız gerekiyor.", status: 401 };
   }
-  if (!allowedRoles.includes(user.role)) {
+
+  // JWT içindeki role/isActive bilgisine güvenme; güncel durumu DB'den doğrula.
+  // Tek sorguda rol, aktiflik ve tedarikçi profili birlikte çekilir.
+  const dbUser = await prisma.user.findUnique({
+    where: { id: session.userId },
+    select: {
+      role: true,
+      isActive: true,
+      supplierProfile: { select: { id: true } },
+    },
+  });
+
+  if (!dbUser) {
+    return {
+      error: "Oturum bilgileri geçersiz. Lütfen tekrar giriş yapın.",
+      status: 401,
+    };
+  }
+  if (!dbUser.isActive) {
+    return { error: "Hesabınız pasif durumda.", status: 401 };
+  }
+  if (!allowedRoles.includes(dbUser.role)) {
     return { error: "Bu işlem için yetkiniz bulunmuyor.", status: 403 };
   }
 
-  // Ensure supplierId is hydrated if user is a supplier
-  if (user.role === "SUPPLIER" && !user.supplierId) {
-    const profile = await prisma.supplierProfile.findUnique({
-      where: { userId: user.userId },
-      select: { id: true },
-    });
-    if (profile) {
-      user.supplierId = profile.id;
-    }
-  }
+  const user: SessionPayload = {
+    ...session,
+    role: dbUser.role,
+    supplierId: dbUser.supplierProfile?.id ?? null,
+  };
 
   return { user };
 }

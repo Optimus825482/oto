@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,16 +10,20 @@ import {
   Inbox,
   Loader2,
   PackageCheck,
+  Phone,
   RefreshCw,
   Shield,
   Star,
   Tag,
   Truck,
   Wallet,
+  Camera,
+  X,
 } from "lucide-react";
 import RfqOfferModal, {
   type SupplierRfqItem,
 } from "@/components/supplier/RfqOfferModal";
+import { DEFAULT_COMPANY_INFO } from "@/lib/company-info";
 import {
   formatTRY,
   INQUIRY_STATUS_LABELS,
@@ -63,6 +67,7 @@ export default function TedarikciRfqPage() {
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [activeRfq, setActiveRfq] = useState<SupplierRfqItem | null>(null);
+  const [customerPhoto, setCustomerPhoto] = useState<string | null>(null);
 
   const loadData = useCallback(async (isRefresh = false) => {
     if (isRefresh) {
@@ -106,19 +111,23 @@ export default function TedarikciRfqPage() {
   }, [loadData]);
   useLiveRefresh(() => loadData(true));
 
-  const [tab, setTab] = useState<"pending" | "offered" | "all">("pending");
   const [query, setQuery] = useState("");
-  const pendingCount = rfqs.filter((r) => !r.myOffer).length;
-  const offeredCount = rfqs.length - pendingCount;
-  const q = query.trim().toLowerCase();
-  const visibleRfqs = rfqs.filter((r) => {
-    if (tab === "pending" && r.myOffer) return false;
-    if (tab === "offered" && !r.myOffer) return false;
-    if (!q) return true;
-    return [r.code, r.partCode, r.brand, r.vin]
-      .filter(Boolean)
-      .some((v) => String(v).toLowerCase().includes(q));
-  });
+  // Teklif verilen talepler "Tekliflerim" sayfasına taşındı; burada yalnızca
+  // henüz teklif verilmemiş açık talepler listelenir.
+  const pendingRfqs = useMemo(
+    () => rfqs.filter((r) => !r.myOffer),
+    [rfqs]
+  );
+  const pendingCount = pendingRfqs.length;
+  const visibleRfqs = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return pendingRfqs;
+    return pendingRfqs.filter((r) =>
+      [r.code, r.partCode, r.brand, r.vin]
+        .filter(Boolean)
+        .some((v) => String(v).toLowerCase().includes(q))
+    );
+  }, [pendingRfqs, query]);
 
   return (
     <div className="space-y-6">
@@ -166,29 +175,12 @@ export default function TedarikciRfqPage() {
         </div>
       )}
 
-      {/* Filtre & Arama */}
-      {!loading && rfqs.length > 0 && (
+      {/* Arama */}
+      {!loading && pendingCount > 0 && (
         <div className="flex flex-col sm:flex-row sm:items-center gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {([
-              ["pending", `Teklif Bekleyen (${pendingCount})`],
-              ["offered", `Teklif Verdiklerim (${offeredCount})`],
-              ["all", `Tümü (${rfqs.length})`],
-            ] as const).map(([key, label]) => (
-              <button
-                key={key}
-                type="button"
-                onClick={() => setTab(key)}
-                className={`whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold cursor-pointer transition-colors ${
-                  tab === key
-                    ? "bg-navy-900 text-white"
-                    : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
-                }`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <p className="text-sm font-semibold text-slate-700">
+            Teklif bekleyen {pendingCount} talep
+          </p>
           <input
             type="search"
             value={query}
@@ -207,20 +199,47 @@ export default function TedarikciRfqPage() {
             Talepler yükleniyor...
           </p>
         </div>
-      ) : rfqs.length === 0 ? (
-        <div className="rounded-2xl bg-white border border-slate-200 p-12 text-center space-y-2">
+      ) : pendingCount === 0 ? (
+        <div className="rounded-2xl bg-white border border-slate-200 p-12 text-center space-y-4">
           <Inbox className="w-10 h-10 text-slate-300 mx-auto" />
           <h2 className="text-base font-bold text-navy-900">
-            Şu anda aktif talep bulunmuyor
+            Teklif Bekleyen (0) — Şu anda aktif talep bulunmuyor
           </h2>
-          <p className="text-sm text-slate-500 max-w-md mx-auto">
-            Merkez operasyon yeni bir parça talebi yayınladığında burada
-            listelenecektir.
+          <p className="text-sm text-slate-500 max-w-xl mx-auto">
+            Müşteri talepleri merkez ekibimizce onaylandığında, onaylı tedarikçi
+            ağına anlık olarak yayınlanır (broadcast). Yeni RFQ açıldığında bu
+            sayfa otomatik yenilenir.
+          </p>
+          <div className="max-w-xl mx-auto rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-left text-xs sm:text-sm text-slate-600 space-y-1.5">
+            <p className="font-semibold text-navy-900">
+              Eşleşen talepleri kaçırmamak için:
+            </p>
+            <p>
+              Stok bilgilerinizi güncel tutun. Onaylı ağa yayınlanan talepler bu
+              sayfada otomatik olarak listelenir.
+            </p>
+          </div>
+          <p className="text-sm text-slate-600">
+            Sorularınız için destek:{" "}
+            <a
+              href={`tel:${DEFAULT_COMPANY_INFO.companyPhone.replace(/\s/g, "")}`}
+              className="inline-flex items-center gap-1.5 font-semibold text-orange-600 hover:text-orange-700"
+            >
+              <Phone className="w-4 h-4" />
+              {DEFAULT_COMPANY_INFO.companyPhone}
+            </a>
           </p>
         </div>
       ) : visibleRfqs.length === 0 ? (
-        <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500">
-          Bu filtreyle eşleşen talep yok.
+        <div className="rounded-2xl bg-white border border-slate-200 p-10 text-center text-sm text-slate-500 space-y-3">
+          <p>
+            Teklif bekleyen yeni talep yok. Onaylı ağa yeni RFQ yayınlandığında
+            burada listelenir.
+          </p>
+          <p className="text-xs text-slate-400">
+            Profil ve stok bilgilerinizi güncel tutun; eşleşen talepler öncelikli
+            olarak iletilir. Destek: {DEFAULT_COMPANY_INFO.companyPhone}
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -235,7 +254,7 @@ export default function TedarikciRfqPage() {
             return (
               <article
                 key={rfq.id}
-                className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-all flex flex-col justify-between gap-4"
+                className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs hover:border-slate-300 transition-colors flex flex-col justify-between gap-4"
               >
                 <div className="space-y-3.5">
                   {/* Kart Üst Satır */}
@@ -300,6 +319,35 @@ export default function TedarikciRfqPage() {
                     )}
                   </div>
 
+                  {/* Müşterinin yüklediği parça fotoğrafı */}
+                  {rfq.photoUrls && rfq.photoUrls.length > 0 && (
+                    <div>
+                      <p className="mb-1.5 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-slate-500">
+                        <Camera className="h-3.5 w-3.5 text-orange-600" />
+                        Müşteri görseli
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => setCustomerPhoto(rfq.photoUrls[0])}
+                        className="group relative block h-40 w-full overflow-hidden rounded-xl border border-slate-200 bg-slate-100 cursor-zoom-in"
+                        aria-label="Müşteri parça fotoğrafını büyüt"
+                      >
+                        <img
+                          src={rfq.photoUrls[0]}
+                          alt={`${rfq.partCode ?? rfq.code} müşteri fotoğrafı`}
+                          loading="lazy"
+                          decoding="async"
+                          className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-[1.02] motion-reduce:transition-none"
+                        />
+                        {rfq.photoUrls.length > 1 && (
+                          <span className="absolute bottom-2 right-2 rounded-md bg-navy-950/80 px-2 py-0.5 text-[11px] font-bold text-white">
+                            +{rfq.photoUrls.length - 1} görsel
+                          </span>
+                        )}
+                      </button>
+                    </div>
+                  )}
+
                   {/* Müşteri Teknik Notu */}
                   {rfq.note && (
                     <p className="text-xs sm:text-sm text-slate-600 leading-relaxed bg-amber-50/50 border border-amber-200/60 rounded-xl px-3.5 py-2.5">
@@ -334,6 +382,12 @@ export default function TedarikciRfqPage() {
                           <Truck className="w-3.5 h-3.5 text-slate-400" />
                           {shippingDaysLabel(rfq.myOffer.shippingDays)}
                         </span>
+                        {rfq.myOffer.photoUrls && rfq.myOffer.photoUrls.length > 0 && (
+                          <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                            <Camera className="w-3.5 h-3.5" />
+                            {rfq.myOffer.photoUrls.length} görsel
+                          </span>
+                        )}
                         <span className="truncate max-w-[240px]">
                           {rfq.myOffer.conditionNote}
                         </span>
@@ -364,6 +418,32 @@ export default function TedarikciRfqPage() {
           loadData(true);
         }}
       />
+
+      {/* Müşteri görseli lightbox */}
+      {customerPhoto && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Müşteri parça fotoğrafı"
+          className="fixed inset-0 z-[80] flex items-center justify-center bg-navy-950/90 p-4"
+          onClick={() => setCustomerPhoto(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setCustomerPhoto(null)}
+            aria-label="Görseli kapat"
+            className="absolute right-4 top-4 rounded-lg bg-white/10 p-2 text-white hover:bg-white/20 transition-colors"
+          >
+            <X className="h-5 w-5" />
+          </button>
+          <img
+            src={customerPhoto}
+            alt="Müşteri parça fotoğrafı"
+            onClick={(event) => event.stopPropagation()}
+            className="max-h-[85vh] max-w-full rounded-xl object-contain"
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -12,8 +12,11 @@ export function useLiveRefresh(refresh: () => void) {
     let connected = false;
     const es = new EventSource("/api/events");
     const run = () => {
+      // Gizli sekmede yenileme yapma; sekmeye dönünce onVis zaten tazeler.
+      if (document.visibilityState === "hidden") return;
       window.clearTimeout(debounce);
-      debounce = window.setTimeout(() => ref.current(), 300);
+      // Olay fırtınasını birleştir (teklif/talep/sipariş aynı anda düşebilir).
+      debounce = window.setTimeout(() => ref.current(), 400);
     };
     es.addEventListener("change", run);
     es.onopen = () => {

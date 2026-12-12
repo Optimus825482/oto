@@ -25,6 +25,9 @@ export async function GET(
       status: true,
       customerOfferPrice: true,
       createdAt: true,
+      selectedOffer: {
+        select: { photoUrl: true, photoUrls: true },
+      },
       order: {
         select: {
           orderNo: true,
@@ -54,6 +57,13 @@ export async function GET(
       status: inquiry.status,
       customerOfferPrice: inquiry.customerOfferPrice,
       createdAt: inquiry.createdAt,
+      photos: inquiry.selectedOffer
+        ? inquiry.selectedOffer.photoUrls.length > 0
+          ? inquiry.selectedOffer.photoUrls
+          : inquiry.selectedOffer.photoUrl
+            ? [inquiry.selectedOffer.photoUrl]
+            : []
+        : [],
       orderNo: inquiry.order?.orderNo ?? null,
       paymentStatus: inquiry.order?.paymentStatus ?? null,
       paidCustomerPrice: inquiry.order?.customerPrice ?? null,

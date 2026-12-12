@@ -188,7 +188,7 @@ export function OrderTimeline({ status }: OrderTimelineProps) {
           return (
             <div
               key={step.stepNumber}
-              className={`rounded-xl border p-4 transition-all relative ${cardStyles}`}
+              className={`rounded-xl border p-4 transition-[background-color,border-color] duration-150 ease-out relative ${cardStyles}`}
             >
               <div className="flex items-start justify-between gap-2 mb-2.5">
                 <div

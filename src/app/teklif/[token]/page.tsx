@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { Header } from "@/components/storefront/Header";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
+import { PhotoGallery } from "@/components/ui/PhotoGallery";
 import { PART_CATEGORIES, formatTRY } from "@/types/domain";
 import type { SystemSettingsDTO } from "@/lib/settings";
 
@@ -38,6 +39,7 @@ interface OfferDetails {
   orderNo: string | null;
   paymentStatus: string | null;
   paidCustomerPrice?: number | null;
+  photos?: string[];
 }
 
 function getCategoryLabel(code: string): string {
@@ -70,6 +72,7 @@ export default function OfferPaymentPage() {
 
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   /** Ödeme sayfasından dönüş sonucu (?odeme=...). */
   const [returnStatus, setReturnStatus] = useState<string | null>(null);
 
@@ -115,12 +118,26 @@ export default function OfferPaymentPage() {
     e.preventDefault();
     setPayError(null);
 
-    if (deliveryAddress.trim().length < 10) {
-      setPayError("Lütfen en az 10 karakterlik eksiksiz teslimat adresi giriniz.");
-      return;
+    const errors: Record<string, string> = {};
+    if (fullName.trim().length < 2) {
+      errors.fullName = "Lütfen ad ve soyadınızı giriniz.";
     }
-    if (fullName.trim().length < 2 || city.trim().length < 2 || !email.includes("@")) {
-      setPayError("Lütfen ad soyad, e-posta ve şehir alanlarını doldurunuz.");
+    if (!email.trim()) {
+      errors.email = "Lütfen e-posta adresinizi giriniz.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      errors.email = "Geçerli bir e-posta adresi giriniz.";
+    }
+    if (city.trim().length < 2) {
+      errors.city = "Lütfen şehir bilgisini giriniz.";
+    }
+    if (deliveryAddress.trim().length < 10) {
+      errors.deliveryAddress =
+        "Teslimat adresi en az 10 karakter olmalıdır (il/ilçe dahil).";
+    }
+
+    setFieldErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      setPayError("Lütfen işaretli alanları kontrol edip tekrar deneyiniz.");
       return;
     }
 
@@ -233,7 +250,7 @@ export default function OfferPaymentPage() {
                 </span>
                 <h1 className="text-2xl font-extrabold text-navy-900">
                   Siparişiniz Oluşturuldu:{" "}
-                  <span className="font-mono text-orange-600">
+                  <span className="font-mono text-orange-700">
                     {offer.orderNo}
                   </span>
                 </h1>
@@ -331,6 +348,26 @@ export default function OfferPaymentPage() {
                     )}
                   </div>
 
+                  {/* Gerçek parça görseli */}
+                  <div>
+                    <div className="mb-2 flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold uppercase tracking-wide text-slate-500">
+                        Gerçek Parça Görseli
+                      </span>
+                      {(offer.photos ?? []).length > 0 && (
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+                          Tedarikçi tarafından yüklendi
+                        </span>
+                      )}
+                    </div>
+                    <PhotoGallery
+                      photos={offer.photos ?? []}
+                      alt={`${offer.partCode ?? offer.code} gerçek parça fotoğrafı`}
+                      emptyText="Tedarikçi bu parça için henüz görsel eklemedi. Görseli olan tekliflerde burada görünür."
+                      caption="Görseller bilgilendirme amaçlıdır; parça test edildikten sonra gönderilir."
+                    />
+                  </div>
+
                   {/* Price Box */}
                   <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4 space-y-2">
                     <div className="text-xs font-bold text-orange-800 uppercase">
@@ -396,7 +433,7 @@ export default function OfferPaymentPage() {
 
                   {settings?.enableVinProgramming && (
                     <label
-                      className={`flex items-start gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`flex items-start gap-3 p-3.5 rounded-xl border transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer ${
                         vinProgrammingRequested
                           ? "border-orange-500 bg-orange-50/70 ring-1 ring-orange-500/20"
                           : "border-slate-200 bg-slate-50/60 hover:bg-slate-50"
@@ -431,7 +468,7 @@ export default function OfferPaymentPage() {
 
                   {settings?.enableCoreExchange && (
                     <label
-                      className={`flex items-start gap-3 p-3.5 rounded-xl border transition-all cursor-pointer ${
+                      className={`flex items-start gap-3 p-3.5 rounded-xl border transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer ${
                         coreExchangeRequested
                           ? "border-emerald-500 bg-emerald-50/70 ring-1 ring-emerald-500/20"
                           : "border-slate-200 bg-slate-50/60 hover:bg-slate-50"
@@ -509,8 +546,15 @@ export default function OfferPaymentPage() {
                     required
                     value={fullName}
                     onChange={(e) => setFullName(e.target.value)}
+                    aria-invalid={Boolean(fieldErrors.fullName)}
+                    aria-describedby={fieldErrors.fullName ? "full-name-error" : undefined}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm text-slate-900"
                   />
+                  {fieldErrors.fullName && (
+                    <p id="full-name-error" role="alert" className="mt-1 text-xs font-semibold text-rose-700">
+                      {fieldErrors.fullName}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="email" className="block text-xs font-semibold text-slate-600 mb-1">
@@ -523,8 +567,15 @@ export default function OfferPaymentPage() {
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? "email-error" : undefined}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm text-slate-900"
                   />
+                  {fieldErrors.email && (
+                    <p id="email-error" role="alert" className="mt-1 text-xs font-semibold text-rose-700">
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label htmlFor="city" className="block text-xs font-semibold text-slate-600 mb-1">
@@ -537,8 +588,15 @@ export default function OfferPaymentPage() {
                     required
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
+                    aria-invalid={Boolean(fieldErrors.city)}
+                    aria-describedby={fieldErrors.city ? "city-error" : undefined}
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm text-slate-900"
                   />
+                  {fieldErrors.city && (
+                    <p id="city-error" role="alert" className="mt-1 text-xs font-semibold text-rose-700">
+                      {fieldErrors.city}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -559,9 +617,22 @@ export default function OfferPaymentPage() {
                   required
                   value={deliveryAddress}
                   onChange={(e) => setDeliveryAddress(e.target.value)}
+                  aria-invalid={Boolean(fieldErrors.deliveryAddress)}
+                  aria-describedby={
+                    fieldErrors.deliveryAddress ? "delivery-address-error" : undefined
+                  }
                   placeholder="Servis veya açık teslimat adresinizi il/ilçe ile birlikte giriniz..."
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm text-slate-900"
                 />
+                {fieldErrors.deliveryAddress && (
+                  <p
+                    id="delivery-address-error"
+                    role="alert"
+                    className="mt-1 text-xs font-semibold text-rose-700"
+                  >
+                    {fieldErrors.deliveryAddress}
+                  </p>
+                )}
               </div>
 
               {/* 2. Invoice Type Toggle */}
@@ -573,7 +644,7 @@ export default function OfferPaymentPage() {
                   <button
                     type="button"
                     onClick={() => setInvoiceType("INDIVIDUAL")}
-                    className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                    className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer ${
                       invoiceType === "INDIVIDUAL"
                         ? "border-orange-500 bg-orange-50 text-navy-900 ring-2 ring-orange-500/20"
                         : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
@@ -593,7 +664,7 @@ export default function OfferPaymentPage() {
                   <button
                     type="button"
                     onClick={() => setInvoiceType("CORPORATE")}
-                    className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition-all cursor-pointer ${
+                    className={`p-3 rounded-xl border text-left flex items-center gap-2.5 transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer ${
                       invoiceType === "CORPORATE"
                         ? "border-orange-500 bg-orange-50 text-navy-900 ring-2 ring-orange-500/20"
                         : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"

@@ -10,6 +10,14 @@ export async function GET(req: Request) {
   const q = searchParams.get("q")?.trim() || "";
   const category = searchParams.get("category")?.trim().toUpperCase() || "";
   const brand = searchParams.get("brand")?.trim() || "";
+  const page = Math.max(
+    1,
+    Number.parseInt(searchParams.get("page") ?? "", 10) || 1
+  );
+  const limit = Math.min(
+    200,
+    Math.max(1, Number.parseInt(searchParams.get("limit") ?? "", 10) || 100)
+  );
 
   const where: Prisma.CatalogPartWhereInput = {};
 
@@ -45,14 +53,25 @@ export async function GET(req: Request) {
     where.OR = orConditions;
   }
 
-  const items = await prisma.catalogPart.findMany({
-    where,
-    omit: { referencePrice: true }, // sitede fiyat gösterilmez
-    orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
-  });
+  const [items, total] = await Promise.all([
+    prisma.catalogPart.findMany({
+      where,
+      omit: { referencePrice: true }, // sitede fiyat gösterilmez
+      orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
+      skip: (page - 1) * limit,
+      take: limit,
+    }),
+    prisma.catalogPart.count({ where }),
+  ]);
 
-  return NextResponse.json({
-    items,
-    total: items.length,
-  });
+  return NextResponse.json(
+    {
+      items,
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+    },
+    { headers: { "Cache-Control": "public, max-age=15, stale-while-revalidate=60" } }
+  );
 }

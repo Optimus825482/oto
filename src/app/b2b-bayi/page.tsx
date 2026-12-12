@@ -459,7 +459,7 @@ export default function B2BDealerPage() {
                           key={opt.value}
                           type="button"
                           onClick={() => setMonthlyVolume(opt.value)}
-                          className={`px-4 py-2.5 rounded-xl border text-sm font-bold transition-all cursor-pointer ${
+                          className={`px-4 py-2.5 rounded-xl border text-sm font-bold transition-colors cursor-pointer ${
                             selected
                               ? "border-navy-900 bg-navy-900 text-white shadow-sm"
                               : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100"
@@ -483,7 +483,7 @@ export default function B2BDealerPage() {
                       return (
                         <label
                           key={brand}
-                          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold cursor-pointer transition-all ${
+                          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-xs sm:text-sm font-semibold cursor-pointer transition-colors ${
                             checked
                               ? "border-orange-500 bg-orange-50 text-navy-900 ring-1 ring-orange-500/30"
                               : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
@@ -505,7 +505,7 @@ export default function B2BDealerPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {submitting ? (
                     <>

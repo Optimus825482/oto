@@ -95,7 +95,7 @@ export default function TrackingLookupPage() {
                 />
                 <button
                   type="submit"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-sm transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white font-bold text-sm shadow-sm transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] cursor-pointer shrink-0"
                 >
                   <span>Sorgula</span>
                   <ArrowRight className="w-4 h-4" />

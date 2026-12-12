@@ -34,6 +34,11 @@ COPY --from=builder /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
 
+# Runtime'da yüklenen parça fotoğrafları için yazılabilir dizin
+# (kalıcılık için /app/public/uploads bir volume olarak bağlanmalıdır)
+RUN mkdir -p /app/public/uploads \
+  && chown -R nextjs:nodejs /app/public/uploads
+
 # Isolated Prisma CLI with all transitive dependencies (effect, @prisma/config, engines, wasm)
 RUN mkdir -p /app/prisma-cli \
   && npm install --prefix /app/prisma-cli --no-audit --no-fund prisma@6

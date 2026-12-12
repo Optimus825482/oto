@@ -29,8 +29,32 @@ const PILLARS = [
   [ShieldCheck, "14 gün iade", "Teslimattan sonra 14 gün uyum ve iade güvencesi."],
 ] as const;
 
-export function PlatformSections() {
+export interface PlatformSectionsProps {
+  initialCategory?: string;
+  catalogSlot?: React.ReactNode;
+}
+
+const CATEGORY_EVENT = "obp:category";
+
+export function PlatformSections({
+  initialCategory = "ALL",
+  catalogSlot,
+}: PlatformSectionsProps) {
   const router = useRouter();
+  const [selectedCategory, setSelectedCategory] =
+    React.useState(initialCategory);
+
+  function selectCategory(code: string) {
+    setSelectedCategory(code);
+    // Katalog adası ayrı bileşen; seçim olayla taşınır.
+    window.dispatchEvent(new CustomEvent(CATEGORY_EVENT, { detail: code }));
+    document.getElementById("katalog")?.scrollIntoView({
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+      block: "start",
+    });
+  }
   const [code, setCode] = useState("");
 
   function handleTrack(e: React.FormEvent) {
@@ -56,17 +80,41 @@ export function PlatformSections() {
 
       <section aria-labelledby="kategori-baslik" className="border-y border-slate-200 bg-white">
         <div className={`${WRAP} py-14 sm:py-20 space-y-8`}>
-          <SectionTitle id="kategori-baslik" overline="PARÇA GRUPLARI" title="Hangi elektronik parçaları buluyoruz?" />
+          <div className="space-y-2">
+            <SectionTitle id="kategori-baslik" overline="PARÇA GRUPLARI" title="Hangi elektronik parçaları buluyoruz?" />
+            <p className="text-sm text-slate-600">
+              Bir kategoriye dokunun; aşağıdaki canlı katalog o gruba göre filtrelensin.
+            </p>
+          </div>
           <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {PART_CATEGORIES.map((cat) => (
-              <li key={cat.code} className="flex items-center gap-3 rounded-xl border border-slate-200 px-4 py-3">
-                <Boxes className="w-4 h-4 shrink-0 text-navy-700" aria-hidden="true" />
-                <span className="min-w-0 text-sm font-semibold text-navy-900">{cat.label}</span>
-              </li>
-            ))}
+            {PART_CATEGORIES.map((cat) => {
+              const active = selectedCategory === cat.code;
+              return (
+                <li key={cat.code}>
+                  <button
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => selectCategory(cat.code)}
+                    className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-[transform,border-color,background-color] duration-150 ease-out active:scale-[0.98] cursor-pointer motion-reduce:transition-none ${
+                      active
+                        ? "border-orange-500 bg-orange-50"
+                        : "border-slate-200 bg-white hover:border-orange-400"
+                    }`}
+                  >
+                    <Boxes
+                      className={`w-4 h-4 shrink-0 ${active ? "text-orange-600" : "text-navy-700"}`}
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 text-sm font-semibold text-navy-900">{cat.label}</span>
+                  </button>
+                </li>
+              );
+            })}
           </ul>
         </div>
       </section>
+
+      {catalogSlot}
 
       <section aria-label="Takip ve uygulama" className={`${WRAP} py-14 sm:py-20 grid gap-5 lg:grid-cols-2`}>
         <div className="rounded-2xl border border-slate-200 bg-white p-6 sm:p-8 space-y-4">

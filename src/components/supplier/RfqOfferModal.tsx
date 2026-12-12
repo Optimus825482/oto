@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
@@ -10,8 +10,11 @@ import {
   Send,
   Truck,
   X,
+  Camera,
+  Trash2,
 } from "lucide-react";
 import { PART_CATEGORIES } from "@/types/domain";
+import { compressImageToDataUrl } from "@/lib/image-client";
 
 export interface SupplierMyOffer {
   id: string;
@@ -21,6 +24,7 @@ export interface SupplierMyOffer {
   shippingDays: number;
   conditionNote: string;
   photoUrl: string | null;
+  photoUrls: string[];
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -42,6 +46,7 @@ export interface SupplierRfqItem {
   status: string;
   broadcastedAt: string | null;
   createdAt: string;
+  photoUrls: string[];
   myOffer: SupplierMyOffer | null;
 }
 
@@ -50,6 +55,8 @@ interface RfqOfferModalProps {
   onClose: () => void;
   onSubmitted: () => void;
 }
+
+const MAX_OFFER_PHOTOS = 3;
 
 const SHIPPING_OPTIONS = [
   { days: 1, label: "Bugün Kargo", sub: "1 İş Günü" },
@@ -67,6 +74,27 @@ export default function RfqOfferModal({
   const [conditionNote, setConditionNote] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [photoPreviews, setPhotoPreviews] = useState<string[]>([]);
+  const [photoProcessing, setPhotoProcessing] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const priceInputRef = useRef<HTMLInputElement | null>(null);
+  const restoreFocusRef = useRef<HTMLElement | null>(null);
+
+  // Açılınca ilk input'a odaklan, body scroll kilitle, kapanınca odağı geri ver
+  useEffect(() => {
+    if (!rfq) return;
+    restoreFocusRef.current = document.activeElement as HTMLElement | null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const focusTimer = window.setTimeout(() => priceInputRef.current?.focus(), 0);
+    return () => {
+      window.clearTimeout(focusTimer);
+      document.body.style.overflow = previousOverflow;
+      const target = restoreFocusRef.current;
+      if (target && typeof target.focus === "function") target.focus();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rfq?.id]);
 
   useEffect(() => {
     if (!rfq) return;
@@ -74,13 +102,50 @@ export default function RfqOfferModal({
       setPurchasePrice(String(rfq.myOffer.purchasePrice));
       setShippingDays(rfq.myOffer.shippingDays || 1);
       setConditionNote(rfq.myOffer.conditionNote || "");
+      setPhotoPreviews(rfq.myOffer.photoUrls ?? []);
     } else {
       setPurchasePrice("");
       setShippingDays(1);
       setConditionNote("");
+      setPhotoPreviews([]);
     }
     setError(null);
+    setPhotoError(null);
   }, [rfq]);
+
+  async function handlePhotosSelected(files: FileList | null) {
+    if (!files) return;
+    const remaining = MAX_OFFER_PHOTOS - photoPreviews.length;
+    if (remaining <= 0) {
+      setPhotoError(`En fazla ${MAX_OFFER_PHOTOS} görsel yükleyebilirsiniz.`);
+      return;
+    }
+
+    const selected = Array.from(files).slice(0, remaining);
+    setPhotoError(null);
+    setPhotoProcessing(true);
+    const next: string[] = [];
+    try {
+      for (const file of selected) {
+        next.push(await compressImageToDataUrl(file));
+      }
+      setPhotoPreviews((current) =>
+        [...current, ...next].slice(0, MAX_OFFER_PHOTOS)
+      );
+    } catch (err) {
+      setPhotoError(
+        err instanceof Error
+          ? err.message
+          : "Görseller işlenemedi. Başka fotoğraflar deneyin."
+      );
+    } finally {
+      setPhotoProcessing(false);
+    }
+  }
+
+  function removePhoto(index: number) {
+    setPhotoPreviews((current) => current.filter((_, i) => i !== index));
+  }
 
   useEffect(() => {
     if (!rfq) return;
@@ -124,6 +189,8 @@ export default function RfqOfferModal({
           purchasePrice: numericPrice,
           shippingDays,
           conditionNote: conditionNote.trim(),
+          photoDataUrls:
+            photoPreviews.length > 0 ? photoPreviews : undefined,
         }),
       });
 
@@ -256,6 +323,7 @@ export default function RfqOfferModal({
             <div className="relative">
               <input
                 id="purchasePrice"
+                ref={priceInputRef}
                 type="number"
                 min={1}
                 step="1"
@@ -263,7 +331,7 @@ export default function RfqOfferModal({
                 value={purchasePrice}
                 onChange={(e) => setPurchasePrice(e.target.value)}
                 placeholder="Örn: 8200"
-                className="w-full rounded-xl border border-slate-300 bg-white pl-4 pr-12 py-2.5 text-base font-semibold text-navy-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full rounded-xl border border-slate-300 bg-white pl-4 pr-12 py-2.5 text-base font-semibold text-navy-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
               />
               <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-bold text-slate-500">
                 ₺
@@ -287,7 +355,7 @@ export default function RfqOfferModal({
                     key={opt.days}
                     type="button"
                     onClick={() => setShippingDays(opt.days)}
-                    className={`rounded-xl border p-2.5 text-left transition-all cursor-pointer ${
+                    className={`rounded-xl border p-2.5 text-left transition-[border-color,background-color,box-shadow] duration-150 cursor-pointer ${
                       selected
                         ? "border-orange-500 bg-orange-50 ring-1 ring-orange-500/30"
                         : "border-slate-200 hover:border-slate-300 bg-white"
@@ -329,8 +397,88 @@ export default function RfqOfferModal({
               value={conditionNote}
               onChange={(e) => setConditionNote(e.target.value)}
               placeholder="Orijinal çıkma, açılmamış etiketli, pinler sağlam"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
             />
+          </div>
+
+          {/* Gerçek Parça Fotoğrafları */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <label
+                htmlFor="offer-photos"
+                className="block text-sm font-semibold text-navy-900"
+              >
+                Parça Fotoğrafları
+              </label>
+              <span
+                className="text-xs font-semibold text-slate-500"
+                aria-live="polite"
+              >
+                {photoPreviews.length}/{MAX_OFFER_PHOTOS}
+              </span>
+            </div>
+            <p className="text-xs text-slate-500">
+              Müşteri görselli teklifi tercih eder. Elinizdeki gerçek parçanın
+              fotoğrafını ekleyin; müşteri teklif ve takip sayfasında görür.
+            </p>
+
+            <input
+              id="offer-photos"
+              type="file"
+              accept="image/jpeg,image/png,image/webp"
+              multiple
+              className="sr-only"
+              disabled={photoProcessing || photoPreviews.length >= MAX_OFFER_PHOTOS}
+              onChange={(event) => {
+                void handlePhotosSelected(event.target.files);
+                event.target.value = "";
+              }}
+            />
+
+            <div className="flex flex-wrap items-center gap-2">
+              {photoPreviews.map((preview, index) => (
+                <div
+                  key={`${preview.slice(0, 32)}-${index}`}
+                  className="relative h-20 w-20 overflow-hidden rounded-xl border border-slate-200"
+                >
+                  <img
+                    src={preview}
+                    alt={`Parça fotoğrafı ${index + 1}`}
+                    className="h-full w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removePhoto(index)}
+                    aria-label={`Görsel ${index + 1} kaldır`}
+                    className="absolute right-1 top-1 rounded-md bg-navy-950/80 p-1 text-white hover:bg-navy-950 transition-colors"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ))}
+
+              {photoPreviews.length < MAX_OFFER_PHOTOS && (
+                <label
+                  htmlFor="offer-photos"
+                  className="flex h-20 w-20 cursor-pointer flex-col items-center justify-center gap-1 rounded-xl border-2 border-dashed border-slate-300 text-slate-500 transition-[border-color,color] duration-150 hover:border-orange-500 hover:text-orange-700"
+                >
+                  {photoProcessing ? (
+                    <Loader2 className="h-5 w-5 animate-spin" />
+                  ) : (
+                    <Camera className="h-5 w-5" />
+                  )}
+                  <span className="text-[10px] font-bold">
+                    {photoProcessing ? "İşleniyor" : "Ekle"}
+                  </span>
+                </label>
+              )}
+            </div>
+
+            {photoError && (
+              <p role="alert" className="text-xs font-semibold text-rose-700">
+                {photoError}
+              </p>
+            )}
           </div>
 
           {/* Aksiyon Butonları */}
@@ -345,8 +493,8 @@ export default function RfqOfferModal({
             </button>
             <button
               type="submit"
-              disabled={submitting}
-              className="inline-flex items-center gap-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-colors cursor-pointer"
+              disabled={submitting || photoProcessing}
+              className="inline-flex items-center gap-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-[background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
             >
               {submitting ? (
                 <>

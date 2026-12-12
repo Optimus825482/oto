@@ -44,6 +44,25 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
+        // Yüklenen parça görselleri rastgele adlı ve içeriği değişmez.
+        source: "/uploads/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/assets/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
+        source: "/icons/:path*",
+        headers: [
+          { key: "Cache-Control", value: "public, max-age=31536000, immutable" },
+        ],
+      },
+      {
         source: "/sw.js",
         headers: [
           {

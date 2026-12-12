@@ -33,8 +33,8 @@ const NAV_ITEMS = [
     icon: Inbox,
   },
   {
-    href: "/tedarikci/siparisler",
-    label: "Siparişler",
+    href: "/tedarikci/teklifler",
+    label: "Tekliflerim",
     icon: PackageCheck,
   },
   {

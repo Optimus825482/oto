@@ -4,7 +4,7 @@ const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
     $queryRaw: vi.fn(),
     user: { findUnique: vi.fn() },
-    catalogPart: { findMany: vi.fn() },
+    catalogPart: { findMany: vi.fn(), count: vi.fn() },
     inquiry: { create: vi.fn(), findUnique: vi.fn() },
     supplierOffer: { findUnique: vi.fn() },
     testLabRecord: { findUnique: vi.fn() },
@@ -57,6 +57,7 @@ describe("Public, Catalog, VIN, Inquiry, Offer & Certificate APIs", () => {
         },
       ];
       mockPrisma.catalogPart.findMany.mockResolvedValue(fakeParts);
+      mockPrisma.catalogPart.count.mockResolvedValue(fakeParts.length);
 
       const req = new Request(
         "http://localhost:3000/api/catalog?q=a646-150%200000&category=ECU&brand=Mercedes-Benz"

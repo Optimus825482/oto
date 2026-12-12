@@ -4,37 +4,63 @@ import { normalizePartCode } from "../src/lib/vin";
 
 const prisma = new PrismaClient();
 
+const IS_PRODUCTION = process.env.NODE_ENV === "production";
+
+/** Üretimde parola env'den gelmek zorunda; yoksa hesap oluşturulmaz. */
+function resolveSeedPassword(envKey: string, devDefault: string): string | null {
+  const fromEnv = process.env[envKey];
+  if (fromEnv && fromEnv.length >= 8) return fromEnv;
+  if (!IS_PRODUCTION) return devDefault;
+  console.warn(
+    `[seed] ${envKey} tanımlı değil. Üretimde varsayılan parola kullanılmaz; ilgili hesap korunacak/oluşturulmayacak.`
+  );
+  return null;
+}
+
+/** Demo talep/sipariş verisi üretimde yalnızca açıkça istenirse oluşturulur. */
+const SEED_DEMO_DATA = IS_PRODUCTION
+  ? process.env.SEED_DEMO_DATA === "true"
+  : process.env.SEED_DEMO_DATA !== "false";
+
 async function main() {
   console.log("OtoBeyinPazari seed başlatılıyor...");
 
-  const adminPass = await bcrypt.hash("Admin123!", 10);
-  const techPass = await bcrypt.hash("Lab123!", 10);
-  const supplierPass = await bcrypt.hash("Tedarik123!", 10);
+  const adminPassPlain = resolveSeedPassword("ADMIN_PASSWORD", "Admin123!");
+  const techPassPlain = resolveSeedPassword("LAB_PASSWORD", "Lab123!");
+  const supplierPassPlain = resolveSeedPassword("SUPPLIER_PASSWORD", "Tedarik123!");
+
+  const adminPass = adminPassPlain ? await bcrypt.hash(adminPassPlain, 10) : null;
+  const techPass = techPassPlain ? await bcrypt.hash(techPassPlain, 10) : null;
+  const supplierPass = supplierPassPlain ? await bcrypt.hash(supplierPassPlain, 10) : null;
 
   // 1. Admin & Lab Technician
-  const admin = await prisma.user.upsert({
-    where: { email: "admin@otobeyinpazari.com" },
-    update: {},
-    create: {
-      email: "admin@otobeyinpazari.com",
-      passwordHash: adminPass,
-      fullName: "Operasyon Yöneticisi",
-      phone: "0850 300 45 00",
-      role: UserRole.ADMIN,
-    },
-  });
+  const admin = adminPass
+    ? await prisma.user.upsert({
+        where: { email: "admin@otobeyinpazari.com" },
+        update: {},
+        create: {
+          email: "admin@otobeyinpazari.com",
+          passwordHash: adminPass,
+          fullName: "Operasyon Yöneticisi",
+          phone: "0850 300 45 00",
+          role: UserRole.ADMIN,
+        },
+      })
+    : await prisma.user.findUnique({ where: { email: "admin@otobeyinpazari.com" } });
 
-  const technician = await prisma.user.upsert({
-    where: { email: "lab@otobeyinpazari.com" },
-    update: {},
-    create: {
-      email: "lab@otobeyinpazari.com",
-      passwordHash: techPass,
-      fullName: "Mehmet Demir (Baş Teknisyen)",
-      phone: "0532 100 20 30",
-      role: UserRole.TECHNICIAN,
-    },
-  });
+  const technician = techPass
+    ? await prisma.user.upsert({
+        where: { email: "lab@otobeyinpazari.com" },
+        update: {},
+        create: {
+          email: "lab@otobeyinpazari.com",
+          passwordHash: techPass,
+          fullName: "Mehmet Demir (Baş Teknisyen)",
+          phone: "0532 100 20 30",
+          role: UserRole.TECHNICIAN,
+        },
+      })
+    : await prisma.user.findUnique({ where: { email: "lab@otobeyinpazari.com" } });
 
   // 2. 4 Approved Suppliers
   const supplierSeeds = [
@@ -94,17 +120,24 @@ async function main() {
 
   const suppliers = [];
   for (const s of supplierSeeds) {
-    const user = await prisma.user.upsert({
-      where: { email: s.email },
-      update: {},
-      create: {
-        email: s.email,
-        passwordHash: supplierPass,
-        fullName: s.fullName,
-        phone: s.phone,
-        role: UserRole.SUPPLIER,
-      },
-    });
+    const user = supplierPass
+      ? await prisma.user.upsert({
+          where: { email: s.email },
+          update: {},
+          create: {
+            email: s.email,
+            passwordHash: supplierPass,
+            fullName: s.fullName,
+            phone: s.phone,
+            role: UserRole.SUPPLIER,
+          },
+        })
+      : await prisma.user.findUnique({ where: { email: s.email } });
+
+    if (!user) {
+      console.warn(`[seed] ${s.email} yok ve SUPPLIER_PASSWORD tanımsız; tedarikçi atlandı.`);
+      continue;
+    }
 
     const profile = await prisma.supplierProfile.upsert({
       where: { userId: user.id },
@@ -309,9 +342,142 @@ async function main() {
     }
   }
 
+  // 3b. Ürün Kataloğu (vitrinde satışa sunulan ürünler — arşivden bağımsız)
+  const existingProducts = await prisma.product.count();
+  if (SEED_DEMO_DATA && existingProducts === 0) {
+    const productSeeds = [
+      {
+        name: "EDC16CP31 Motor Beyni — Test Onaylı",
+        oemCode: "A646 150 00 00",
+        brand: "Mercedes-Benz",
+        model: "Vito / Sprinter 2.2 CDI",
+        category: PartCategory.ECU,
+        price: 9900,
+        comparePrice: 11500,
+        stockQty: 3,
+        isFeatured: true,
+        sortOrder: 1,
+        description:
+          "OM646 motor kontrol ünitesi. Bench testi yapılmış, pin ve soket kontrolleri tamamdır. Tak-çalıştır; araçınıza göre programlama opsiyonel.",
+      },
+      {
+        name: "MED17.5.2 Motor Beyni — VW/Audi 1.4 TSI",
+        oemCode: "03L 906 023 B",
+        brand: "Volkswagen",
+        model: "Passat / Jetta / Golf 1.6 TDI",
+        category: PartCategory.ECU,
+        price: 8600,
+        comparePrice: 9900,
+        stockQty: 2,
+        isFeatured: true,
+        sortOrder: 2,
+        description:
+          "Continental/Siemens orijinal ünite. CAN-Bus testi onaylı, su hasarı kaydı yoktur.",
+      },
+      {
+        name: "DSG Şanzıman Beyni (TCU) — 0AM",
+        oemCode: "0AM 927 769 D",
+        brand: "Volkswagen",
+        model: "Golf / Octavia / Leon 7-ili DSG",
+        category: PartCategory.TCU,
+        price: 11450,
+        comparePrice: 13000,
+        stockQty: 1,
+        isFeatured: true,
+        sortOrder: 3,
+        description:
+          "Kuru DSG mekatronik kontrol ünitesi. Valve body controllü, yazılım sürümü raporlu.",
+      },
+      {
+        name: "Gövde Kontrol Modülü (BCM) — Renault",
+        oemCode: "23710 4769R",
+        brand: "Renault",
+        model: "Clio / Megane / Captur",
+        category: PartCategory.BCM,
+        price: 5200,
+        comparePrice: null,
+        stockQty: 5,
+        isFeatured: false,
+        sortOrder: 4,
+        description:
+          "Anahtar eşleme hazır, merkezi kilit ve cam kontrolü test edilmiştir.",
+      },
+      {
+        name: "ABS/ESP Beyni — BMW F30",
+        oemCode: "3451 6864 677",
+        brand: "BMW",
+        model: "3 Serisi F30 / F31",
+        category: PartCategory.ABS,
+        price: 7600,
+        comparePrice: 8500,
+        stockQty: 2,
+        isFeatured: false,
+        sortOrder: 5,
+        description:
+          "Hydro ünitesi dahil değil, sadece kontrol modülü. Kodlama ile araçınıza uyumlu hale getirilir.",
+      },
+      {
+        name: "Airbag Kontrol Modülü (SRS) — Ford",
+        oemCode: "8A6T-14B321-AB",
+        brand: "Ford",
+        model: "Focus / C-Max",
+        category: PartCategory.SRS,
+        price: 4300,
+        comparePrice: null,
+        stockQty: 0,
+        isFeatured: false,
+        sortOrder: 6,
+        description:
+          "Çarpışma kaydı temizlenmiş, airbag simülasyonu yapılmıştır. Stokta yok — talep üzerine temin.",
+      },
+      {
+        name: "İmmobilizer Modülü — Fiat/Alfa",
+        oemCode: "51810987",
+        brand: "Fiat",
+        model: "Egea / Tipo / Giulietta",
+        category: PartCategory.IMMOBILIZER,
+        price: 3100,
+        comparePrice: null,
+        stockQty: 4,
+        isFeatured: false,
+        sortOrder: 7,
+        description:
+          "Anahtar ve ECU eşlemesi labda yapılır. 2 yedek anahtar opsiyonel.",
+      },
+      {
+        name: "Motor Beyni — Renault Dacia 1.5 dCi",
+        oemCode: "23710 9642R",
+        brand: "Renault",
+        model: "Clio / Megane / Dacia 1.5 dCi",
+        category: PartCategory.ECU,
+        price: 6400,
+        comparePrice: 7200,
+        stockQty: 3,
+        isFeatured: true,
+        sortOrder: 8,
+        description:
+          "Delphi orijinal ünite. Enjeksiyon ve turbo basınç testleri onaylı.",
+      },
+    ];
+
+    for (const product of productSeeds) {
+      const slugBase = product.name
+        .toLocaleLowerCase("tr-TR")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-+|-+$/g, "");
+      await prisma.product.create({
+        data: {
+          ...product,
+          comparePrice: product.comparePrice ?? null,
+          slug: `${slugBase}-${Math.floor(Math.random() * 10000)}`,
+        },
+      });
+    }
+  }
+
   // 4. Sample Inquiries & Orders across Lifecycle Stages
   const existingInquiries = await prisma.inquiry.count();
-  if (existingInquiries === 0 && suppliers.length >= 4) {
+  if (SEED_DEMO_DATA && existingInquiries === 0 && suppliers.length >= 4) {
     // Inquiry 1: QUOTES_RECEIVED (ready for Admin comparison & SMS send)
     const inq1 = await prisma.inquiry.create({
       data: {
@@ -465,7 +631,7 @@ async function main() {
     await prisma.testLabRecord.create({
       data: {
         orderId: order3.id,
-        technicianId: technician.id,
+        technicianId: technician?.id ?? null,
         serialNo: "ATE-F30-8841209",
         hologramSealCode: "OBP-SEAL-2026-8841",
         physicalCheckOk: true,
@@ -576,7 +742,11 @@ async function main() {
     });
   }
 
-  console.log("Seed tamamlandı:", { admin: admin.email, suppliers: suppliers.length });
+  console.log("Seed tamamlandı:", {
+    admin: admin?.email ?? null,
+    suppliers: suppliers.length,
+    demoData: SEED_DEMO_DATA,
+  });
 }
 
 main()

@@ -55,6 +55,13 @@ enum PaymentStatus {
   REFUNDED
 }
 
+enum PaymentTxnStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  DUPLICATE
+}
+
 enum InvoiceType {
   INDIVIDUAL
   CORPORATE
@@ -118,6 +125,7 @@ model SupplierProfile {
   offers          SupplierOffer[]
   orders          Order[]
   ledgerEntries   SupplierLedgerEntry[]
+  expenses        Expense[]
 }
 
 model CatalogPart {
@@ -157,9 +165,11 @@ model Inquiry {
   category           PartCategory    @default(ECU)
   brand              String?
   photoUrl           String?
+  photoUrls          String[]        @default([])
   note               String?
   status             InquiryStatus   @default(NEW)
-  selectedOfferId    String?
+  selectedOfferId    String?         @unique
+  selectedOffer      SupplierOffer?  @relation("SelectedOffer", fields: [selectedOfferId], references: [id], onDelete: SetNull)
   customerOfferPrice Float?
   marginPercent      Float?
   paymentToken       String?         @unique
@@ -186,12 +196,17 @@ model SupplierOffer {
   shippingDays  Int             @default(1)
   conditionNote String
   photoUrl      String?
+  photoUrls     String[]        @default([])
   status        OfferStatus     @default(PENDING)
   createdAt     DateTime        @default(now())
   updatedAt     DateTime        @updatedAt
 
+  selectedByInquiry Inquiry? @relation("SelectedOffer")
+
   @@unique([inquiryId, supplierId])
   @@index([inquiryId, status])
+
+  @@index([supplierId, createdAt])
 }
 
 model Order {
@@ -205,6 +220,8 @@ model Order {
   purchasePrice      Float
   shippingCost       Float                 @default(350)
   netProfit          Float
+  serviceFee         Float                 @default(0)
+  discount           Float                 @default(0)
   paymentStatus      PaymentStatus         @default(PENDING)
   paymentRef         String?
   inboundCargoCode   String?
@@ -228,6 +245,9 @@ model Order {
   ledgerEntries      SupplierLedgerEntry[]
 
   @@index([status, createdAt])
+
+  @@index([createdAt])
+  @@index([supplierId, createdAt])
 }
 
 model Payment {
@@ -238,7 +258,7 @@ model Payment {
   amount      Float
   provider    String
   providerRef String?
-  status      String   @default("PENDING") // PENDING | SUCCESS | FAILED | DUPLICATE
+  status      PaymentTxnStatus @default(PENDING)
   detailsJson Json
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
@@ -262,6 +282,8 @@ model TestLabRecord {
   photoUrls        String[]   @default([])
   certificateCode  String?    @unique
   testedAt         DateTime   @default(now())
+
+  @@index([result])
 }
 
 model SupplierLedgerEntry {
@@ -277,6 +299,7 @@ model SupplierLedgerEntry {
   createdAt   DateTime        @default(now())
 
   @@index([supplierId, createdAt])
+  @@index([orderId, type])
 }
 
 model NotificationLog {
@@ -289,6 +312,8 @@ model NotificationLog {
   relatedInquiryId String?
   relatedInquiry   Inquiry?            @relation(fields: [relatedInquiryId], references: [id], onDelete: SetNull)
   createdAt        DateTime            @default(now())
+
+  @@index([createdAt])
 }
 
 model SystemSetting {
@@ -305,6 +330,26 @@ model SystemSetting {
   companyEmail         String   @default("")
   workingHours         String   @default("Pzt – Cmt: 08:30 – 18:30")
   updatedAt            DateTime @updatedAt
+  smsProvider          String   @default("sandbox")
+  netgsmUserCode       String   @default("")
+  netgsmPassword       String   @default("")
+  netgsmHeader         String   @default("")
+  whatsappApiUrl       String   @default("")
+  whatsappApiToken     String   @default("")
+  cargoProvider        String   @default("sandbox")
+  cargoApiKey          String   @default("")
+  cargoApiSecret       String   @default("")
+  vinApiUrl            String   @default("")
+  vinApiKey            String   @default("")
+  seoTitle             String   @default("")
+  seoDescription       String   @default("")
+  seoKeywords          String   @default("")
+  gaMeasurementId      String   @default("")
+  searchConsoleVerification String @default("")
+  clarityProjectId     String   @default("")
+  pagespeedApiKey      String   @default("")
+  serpApiKey           String   @default("")
+  analyticsRetentionDays Int    @default(90)
 }
 
 model SupplierApplication {
@@ -351,4 +396,93 @@ model StockItem {
   updatedAt      DateTime     @updatedAt
 
   @@index([normalizedCode])
+}
+
+// Vitrinde satışa sunulan ürün kataloğu (admin panelinden yönetilir).
+// Parça Arşivi (CatalogPart) yalnızca OEM/şase arama referansıdır; ürün değildir.
+model Product {
+  id           String       @id @default(cuid())
+  name         String
+  slug         String       @unique
+  oemCode      String?
+  brand        String
+  model        String?
+  category     PartCategory @default(ECU)
+  description  String?
+  price        Float        @default(0)
+  comparePrice Float?
+  stockQty     Int          @default(0)
+  condition    String       @default("Test Garantili")
+  imageUrls    String[]     @default([])
+  isFeatured   Boolean      @default(false)
+  isActive     Boolean      @default(true)
+  sortOrder    Int          @default(0)
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime     @updatedAt
+
+  @@index([isActive, category])
+  @@index([isActive, isFeatured, sortOrder])
+}
+
+
+// Admin panelinden düzenlenen site metinleri (hero, katalog başlıkları vb.)
+model SiteContent {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+
+// Birinci taraf, çerezsiz ziyaretçi analitiği (PII yok).
+model AnalyticsEvent {
+  id          String   @id @default(cuid())
+  type        String   // PAGE_VIEW | CLICK | PRODUCT_CLICK | INQUIRY_START | INQUIRY_CREATED
+  path        String
+  label       String?
+  sessionId   String
+  referrerHost String?
+  device      String?
+  xPct        Float?
+  yPct        Float?
+  viewportW   Int?
+  viewportH   Int?
+  createdAt   DateTime @default(now())
+
+  @@index([type, createdAt])
+  @@index([path, type, createdAt])
+}
+
+// Rakip SEO izleme: domain, hedef kelimeler ve son HTML anlık görüntüsü.
+model SeoCompetitor {
+  id            String   @id @default(cuid())
+  name          String
+  domain        String   @unique
+  keywords      String[] @default([])
+  notes         String?
+  lastCheckedAt DateTime?
+  lastSnapshot  Json?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
+
+
+// Ön muhasebe gider kayıtları (personel/maaş yok; operasyonel giderler).
+model Expense {
+  id           String           @id @default(cuid())
+  title        String
+  category     String           @default("OPERASYON") // OPERASYON | KARGO | KOMISYON | TEST | DIGER
+  amount       Float
+  expenseDate  DateTime         @default(now())
+  description  String?
+  supplierId   String?
+  supplier     SupplierProfile? @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  paymentMethod String          @default("BANK") // BANK | CASH | CARD
+  status       String           @default("PAID") // PAID | PENDING
+  invoiceNo    String?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+
+  @@index([expenseDate])
+  @@index([status, expenseDate])
+  @@index([supplierId, expenseDate])
 }

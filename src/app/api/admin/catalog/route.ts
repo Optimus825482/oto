@@ -3,7 +3,9 @@ import { PartCategory, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { invalidateCatalogStats, getCatalogStats } from "@/lib/catalog-stats";
 import { normalizePartCode } from "@/lib/vin";
+import { saveImageFromDataUrl } from "@/lib/images";
 
 const VALID_CATEGORIES = new Set<string>(Object.values(PartCategory));
 
@@ -20,6 +22,7 @@ const createCatalogPartSchema = z.object({
   manufacturer: z.string().min(1, "Üretici zorunludur."),
   condition: z.string().optional(),
   imageUrl: z.string().optional(),
+  imageDataUrl: z.string().optional(),
   referencePrice: z.coerce.number().positive().optional(),
   isFeatured: z.boolean().optional(),
 });
@@ -78,11 +81,9 @@ export async function GET(req: Request) {
       { manufacturer: { contains: q, mode: "insensitive" } },
     ];
 
-    if (normalizedQ) {
+    if (normalizedQ && normalizedQ !== q) {
       orConditions.push(
         { normalizedCode: { contains: normalizedQ, mode: "insensitive" } },
-        { hwCode: { contains: normalizedQ, mode: "insensitive" } },
-        { swCode: { contains: normalizedQ, mode: "insensitive" } },
         { crossRefCodes: { has: normalizedQ } }
       );
     }
@@ -90,15 +91,7 @@ export async function GET(req: Request) {
     where.OR = orConditions;
   }
 
-  const [
-    items,
-    total,
-    totalAll,
-    featuredCount,
-    distinctBrands,
-    distinctManufacturers,
-    groupedCategories,
-  ] = await Promise.all([
+  const [items, total, stats] = await Promise.all([
     prisma.catalogPart.findMany({
       where,
       orderBy: [{ isFeatured: "desc" }, { createdAt: "desc" }],
@@ -106,36 +99,9 @@ export async function GET(req: Request) {
       take: limit,
     }),
     prisma.catalogPart.count({ where }),
-    prisma.catalogPart.count(),
-    prisma.catalogPart.count({ where: { isFeatured: true } }),
-    prisma.catalogPart.findMany({
-      distinct: ["brand"],
-      select: { brand: true },
-      orderBy: { brand: "asc" },
-    }),
-    prisma.catalogPart.findMany({
-      distinct: ["manufacturer"],
-      select: { manufacturer: true },
-      orderBy: { manufacturer: "asc" },
-    }),
-    prisma.catalogPart.groupBy({
-      by: ["category"],
-      _count: { _all: true },
-    }),
+    // Özet sayaçlar 15 sn önbelleklenir (her aramada 6 toplu sorgu çalışmasın).
+    getCatalogStats(),
   ]);
-
-  const brands = distinctBrands
-    .map((entry) => entry.brand)
-    .filter((value): value is string => Boolean(value));
-
-  const manufacturers = distinctManufacturers
-    .map((entry) => entry.manufacturer)
-    .filter((value): value is string => Boolean(value));
-
-  const categoryCounts: Record<string, number> = {};
-  for (const row of groupedCategories) {
-    categoryCounts[row.category] = row._count._all;
-  }
 
   const totalPages = Math.max(1, Math.ceil(total / limit));
 
@@ -147,13 +113,13 @@ export async function GET(req: Request) {
     limit,
     totalPages,
     stats: {
-      totalAll,
-      featuredCount,
-      brandCount: brands.length,
-      manufacturerCount: manufacturers.length,
-      brands,
-      manufacturers,
-      categoryCounts,
+      totalAll: stats.totalAll,
+      featuredCount: stats.featuredCount,
+      brandCount: stats.brands.length,
+      manufacturerCount: stats.manufacturers.length,
+      brands: stats.brands,
+      manufacturers: stats.manufacturers,
+      categoryCounts: stats.categoryCounts,
     },
   });
 }
@@ -187,6 +153,23 @@ export async function POST(req: Request) {
     )
   );
 
+  let imageUrl: string | undefined = parsed.data.imageUrl;
+  if (parsed.data.imageDataUrl) {
+    try {
+      imageUrl = await saveImageFromDataUrl(parsed.data.imageDataUrl, "catalog");
+    } catch (err) {
+      return NextResponse.json(
+        {
+          error:
+            err instanceof Error
+              ? err.message
+              : "Görsel yüklenemedi. Lütfen farklı bir fotoğraf deneyin.",
+        },
+        { status: 400 }
+      );
+    }
+  }
+
   const part = await prisma.catalogPart.create({
     data: {
       oemCode: parsed.data.oemCode,
@@ -201,11 +184,12 @@ export async function POST(req: Request) {
       engineCode: parsed.data.engineCode,
       manufacturer: parsed.data.manufacturer,
       ...(parsed.data.condition ? { condition: parsed.data.condition } : {}),
-      imageUrl: parsed.data.imageUrl,
+      imageUrl,
       referencePrice: parsed.data.referencePrice,
       isFeatured: parsed.data.isFeatured ?? false,
     },
   });
 
+  invalidateCatalogStats();
   return NextResponse.json({ part }, { status: 201 });
 }

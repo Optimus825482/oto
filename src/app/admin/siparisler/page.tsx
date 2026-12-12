@@ -10,6 +10,7 @@ import {
   FileText,
   PackageCheck,
   RefreshCw,
+  RotateCcw,
   Search,
   ShieldCheck,
   Truck,
@@ -163,6 +164,47 @@ export default function AdminOrdersPage() {
     }
   }
 
+  async function handleRefund(order: AdminOrderRow) {
+    if (
+      !window.confirm(
+        `${order.orderNo} için ${formatTRY(
+          order.customerPrice
+        )} iade edilecek ve sipariş kapatılacak. Onaylıyor musunuz?`
+      )
+    ) {
+      return;
+    }
+    setBusyId(order.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/refund`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          text: data.error || "İade işlemi tamamlanamadı.",
+        });
+        return;
+      }
+      setFeedback({
+        type: "success",
+        text: `${order.orderNo} için ${formatTRY(
+          data.refundAmount ?? 0
+        )} iade edildi; sipariş iptal edildi.`,
+      });
+      await loadOrders();
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "İade işlemi sırasında bağlantı hatası oluştu.",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -265,7 +307,7 @@ export default function AdminOrdersPage() {
                         <Link
                           href={`/takip/${order.inquiry.code}`}
                           target="_blank"
-                          className="inline-flex items-center gap-1 font-mono text-[11px] text-orange-600 hover:underline mt-0.5"
+                          className="inline-flex items-center gap-1 font-mono text-[11px] text-orange-700 hover:underline mt-0.5"
                         >
                           <span>{order.inquiry.code}</span>
                           <ExternalLink className="w-3 h-3" />
@@ -280,7 +322,7 @@ export default function AdminOrdersPage() {
                         <p className="text-slate-600 mt-0.5">
                           {order.inquiry.customerName || "Müşteri"}
                         </p>
-                        <p className="font-mono text-[11px] text-slate-400">
+                        <p className="font-mono text-[11px] text-slate-500">
                           {order.inquiry.customerPhone}
                         </p>
                       </td>
@@ -357,7 +399,7 @@ export default function AdminOrdersPage() {
                             Fatura: {order.invoiceNo}
                           </p>
                         ) : (
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-slate-500">
                             E-Fatura kesilmedi
                           </p>
                         )}
@@ -366,7 +408,7 @@ export default function AdminOrdersPage() {
                             Kargo: {order.outboundCargoCode}
                           </p>
                         ) : (
-                          <p className="text-[11px] text-slate-400">
+                          <p className="text-[11px] text-slate-500">
                             Çıkış kargosu yok
                           </p>
                         )}
@@ -390,12 +432,24 @@ export default function AdminOrdersPage() {
                               type="button"
                               disabled={isBusy}
                               onClick={() => handleShipCustomer(order)}
-                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold transition-colors disabled:opacity-50 cursor-pointer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-[11px] font-bold transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50 cursor-pointer"
                             >
                               <Truck className="w-3.5 h-3.5" />
                               <span>Tek Tip Kargo Çıkışı Yap</span>
                             </button>
                           )}
+                          {order.status === "RETURN_REQUESTED" &&
+                            order.paymentStatus !== "REFUNDED" && (
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleRefund(order)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[11px] font-bold transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50 cursor-pointer"
+                              >
+                                <RotateCcw className="w-3.5 h-3.5" />
+                                <span>İadeyi Onayla</span>
+                              </button>
+                            )}
                         </div>
                       </td>
                     </tr>
@@ -505,12 +559,24 @@ export default function AdminOrdersPage() {
                       type="button"
                       disabled={isBusy}
                       onClick={() => handleShipCustomer(order)}
-                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500 text-white text-xs font-bold disabled:opacity-50"
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-orange-500 text-white text-xs font-bold transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50"
                     >
                       <Truck className="w-3.5 h-3.5" />
                       <span>Tek Tip Kargo Çıkışı Yap</span>
                     </button>
                   )}
+                  {order.status === "RETURN_REQUESTED" &&
+                    order.paymentStatus !== "REFUNDED" && (
+                      <button
+                        type="button"
+                        disabled={isBusy}
+                        onClick={() => handleRefund(order)}
+                        className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-rose-600 text-white text-xs font-bold transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50"
+                      >
+                        <RotateCcw className="w-3.5 h-3.5" />
+                        <span>İadeyi Onayla</span>
+                      </button>
+                    )}
                   {certCode && (
                     <Link
                       href={`/sertifika/${certCode}`}
@@ -531,7 +597,7 @@ export default function AdminOrdersPage() {
                   </Link>
                 </div>
 
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[11px] text-slate-500">
                   {PAYMENT_STATUS_LABELS[order.paymentStatus] ||
                     order.paymentStatus}
                 </p>

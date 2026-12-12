@@ -22,7 +22,23 @@ import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
 
 export interface QuickInquiryFormProps {
   prefillCategory?: string;
+  prefillPartCode?: string;
+  /** Katalogdan gelince forma otomatik yazılan ürün bilgisi. */
+  prefillNote?: string;
   prefillNonce?: number;
+}
+
+const VALID_CATEGORY_CODES = new Set<string>(PART_CATEGORIES.map((c) => c.code));
+
+function normalizeCategory(value: string | undefined): string {
+  return value && VALID_CATEGORY_CODES.has(value) ? value : "ECU";
+}
+
+function toFriendlyError(raw: unknown, fallback: string): string {
+  if (typeof raw !== "string" || !raw.trim()) return fallback;
+  // API'den gelen ham İngilizce doğrulama mesajlarını kullanıcıya göstermeyiz.
+  if (/invalid|expected|required|must be|enum|string/i.test(raw)) return fallback;
+  return raw;
 }
 
 interface CompatiblePartPreview {
@@ -49,13 +65,15 @@ interface CreatedInquiryResponse {
 
 export function QuickInquiryForm({
   prefillCategory = "ECU",
+  prefillPartCode = "",
+  prefillNote = "",
   prefillNonce = 0,
 }: QuickInquiryFormProps) {
   const [customerPhone, setCustomerPhone] = useState("");
   const [partCode, setPartCode] = useState("");
   const [vin, setVin] = useState("");
   const [customerName, setCustomerName] = useState("");
-  const [category, setCategory] = useState(prefillCategory || "ECU");
+  const [category, setCategory] = useState(normalizeCategory(prefillCategory));
   const [note, setNote] = useState("");
 
   const [vinDecoding, setVinDecoding] = useState(false);
@@ -72,6 +90,9 @@ export function QuickInquiryForm({
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [createdInquiry, setCreatedInquiry] =
     useState<CreatedInquiryResponse | null>(null);
+  // Katalogdan gelen ürün kilidi: parça numarası otomatik dolu, düzenlenemez.
+  const [productLocked, setProductLocked] = useState(false);
+  const [productSummary, setProductSummary] = useState<string | null>(null);
 
   useEffect(() => {
     const query = partCode.trim();
@@ -110,9 +131,47 @@ export function QuickInquiryForm({
 
   useEffect(() => {
     if (prefillCategory && prefillCategory !== "ALL") {
-      setCategory(prefillCategory);
+      setCategory(normalizeCategory(prefillCategory));
     }
   }, [prefillCategory, prefillNonce]);
+
+  // Katalog adasından gelen ürün seçimi (ayrı client island).
+  useEffect(() => {
+    function onPrefill(event: Event) {
+      const detail = (event as CustomEvent<{
+        category?: string;
+        partCode?: string;
+        note?: string;
+      }>).detail;
+      if (!detail?.partCode) return;
+      setPartCode(detail.partCode);
+      if (detail.category) setCategory(normalizeCategory(detail.category));
+      if (detail.note) setNote(detail.note);
+      setProductSummary(detail.note ?? detail.partCode ?? null);
+      setProductLocked(true);
+      setCreatedInquiry(null);
+      setSubmitError(null);
+      setShowSuggestions(false);
+    }
+    window.addEventListener("obp:prefill", onPrefill);
+    return () => window.removeEventListener("obp:prefill", onPrefill);
+  }, []);
+
+  useEffect(() => {
+    if (prefillNonce > 0 && prefillPartCode) {
+      setPartCode(prefillPartCode);
+      // Katalogdan gelince ürün bilgisi nota yazılır; vatandaş yalnızca
+      // telefonunu (ve isteğe bağlı adını) girer.
+      if (prefillNote) {
+        setNote(prefillNote);
+        setProductSummary(prefillNote);
+      }
+      setProductLocked(Boolean(prefillNote));
+      setCreatedInquiry(null);
+      setSubmitError(null);
+      setShowSuggestions(false);
+    }
+  }, [prefillPartCode, prefillNote, prefillNonce]);
 
   // Yazılan OEM kodu kendi stoğumuzda var mı? (fiyat gösterilmez)
   const [stockStatus, setStockStatus] = useState<"idle" | "inStock" | "notInStock">("idle");
@@ -177,6 +236,11 @@ export function QuickInquiryForm({
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
+    window.dispatchEvent(
+      new CustomEvent("obp:inquiry-start", {
+        detail: { partCode: partCode.trim() || undefined },
+      })
+    );
     setSubmitError(null);
 
     if (!customerPhone.trim() || customerPhone.replace(/\D/g, "").length < 10) {
@@ -195,30 +259,38 @@ export function QuickInquiryForm({
 
     setSubmitting(true);
     try {
-      const [res] = await Promise.all([
-        fetch("/api/inquiries", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            customerPhone: customerPhone.trim(),
-            customerName: customerName.trim() || undefined,
-            partCode: partCode.trim() || undefined,
-            vin: vin.trim() || undefined,
-            category: category || "ECU",
-            brand: vinResult?.brand || selectedBrand || undefined,
-            note: note.trim() || undefined,
-          }),
+      const res = await fetch("/api/inquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          customerPhone: customerPhone.trim(),
+          customerName: customerName.trim() || undefined,
+          partCode: partCode.trim() || undefined,
+          vin: vin.trim() || undefined,
+          // Geçersiz kategori asla gönderilmez (ör. "ALL" URL parametresi).
+          category: normalizeCategory(category),
+          brand: vinResult?.brand || selectedBrand || undefined,
+          note: note.trim() || undefined,
         }),
-        new Promise((resolve) => window.setTimeout(resolve, 2000)),
-      ]);
+      });
 
       const data = await res.json();
       if (!res.ok) {
-        setSubmitError(data.error || "Talebiniz oluşturulurken hata oluştu.");
+        setSubmitError(
+          toFriendlyError(
+            data.error,
+            "Talebiniz oluşturulamadı. Lütfen bilgilerinizi kontrol edip tekrar deneyiniz."
+          )
+        );
         return;
       }
 
       setCreatedInquiry(data.inquiry);
+      window.dispatchEvent(
+        new CustomEvent("obp:inquiry-created", {
+          detail: { partCode: partCode.trim() || undefined },
+        })
+      );
     } catch {
       setSubmitError(
         "Sunucuya bağlanırken bir sorun oluştu. Lütfen tekrar deneyiniz."
@@ -233,6 +305,8 @@ export function QuickInquiryForm({
     setPartCode("");
     setVin("");
     setNote("");
+    setProductLocked(false);
+    setProductSummary(null);
     setVinResult(null);
     setCompatibleParts([]);
     setVinError(null);
@@ -345,6 +419,32 @@ export function QuickInquiryForm({
           </div>
         )}
 
+        {/* 1. Seçili Ürün Özeti (katalogdan gelince) */}
+        {productSummary && partCode.trim().length > 0 && !createdInquiry && (
+          <div className="flex items-start justify-between gap-3 rounded-xl border border-orange-200 bg-orange-50 px-3.5 py-2.5 text-xs leading-relaxed text-slate-700">
+            <p>
+              <span className="font-bold text-navy-900">
+                Fiyat talep edilen ürün:{" "}
+              </span>
+              {productSummary}
+            </p>
+            {productLocked && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPartCode("");
+                  setNote("");
+                  setProductLocked(false);
+                  setProductSummary(null);
+                }}
+                className="shrink-0 rounded-lg border border-orange-300 px-2 py-1 text-[11px] font-bold text-orange-800 transition-colors hover:bg-orange-100"
+              >
+                Kaldır
+              </button>
+            )}
+          </div>
+        )}
+
         {/* 2. Cep Telefonu + Canlı Önerili Beyin Numarası / Ürün Adı */}
         <div className="grid grid-cols-1 gap-4">
           <div>
@@ -382,7 +482,11 @@ export function QuickInquiryForm({
                 type="text"
                 autoComplete="off"
                 value={partCode}
-                onFocus={() => setShowSuggestions(true)}
+                readOnly={productLocked}
+                aria-readonly={productLocked}
+                onFocus={() => {
+                  if (!productLocked) setShowSuggestions(true);
+                }}
                 onBlur={() => {
                   window.setTimeout(() => setShowSuggestions(false), 180);
                 }}
@@ -391,7 +495,9 @@ export function QuickInquiryForm({
                   setShowSuggestions(true);
                 }}
                 placeholder="Örn: 0AM927769D"
-                className="w-full pl-10 pr-9 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-mono font-medium text-slate-900 placeholder:font-sans placeholder:text-slate-400"
+                className={`w-full pl-10 pr-9 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-mono font-medium text-slate-900 placeholder:font-sans placeholder:text-slate-400 ${
+                  productLocked ? "bg-slate-50 cursor-default" : ""
+                }`}
               />
               {loadingSuggestions && (
                 <Loader2 className="w-4 h-4 text-orange-500 animate-spin absolute right-3 top-1/2 -translate-y-1/2" />
@@ -400,7 +506,7 @@ export function QuickInquiryForm({
 
             {/* Live Archive Autocomplete Dropdown */}
             {showSuggestions && partCode.trim().length >= 2 && (
-              <div className="absolute left-0 right-0 top-full mt-1.5 z-50 rounded-xl border border-slate-200 bg-white shadow-xl overflow-hidden">
+              <div className="mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
                 {partSuggestions.length > 0 ? (
                   <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
                     <div className="px-3 py-1.5 bg-slate-50 text-[11px] font-bold text-slate-500 flex items-center justify-between">
@@ -516,7 +622,7 @@ export function QuickInquiryForm({
               type="button"
               onClick={() => handleDecodeVin()}
               disabled={vinDecoding}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-sm transition-colors cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-sm transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] cursor-pointer shrink-0"
             >
               {vinDecoding ? (
                 <>
@@ -618,7 +724,7 @@ export function QuickInquiryForm({
                             setShowSuggestions(false);
                             setSubmitError(null);
                           }}
-                          className={`text-left p-2.5 rounded-lg border transition-all cursor-pointer ${
+                          className={`text-left p-2.5 rounded-lg border transition-[border-color,background-color] duration-150 ease-out cursor-pointer ${
                             isSelected
                               ? "border-orange-500 bg-orange-50/70 ring-1 ring-orange-500/30"
                               : "border-slate-200 hover:border-orange-400 hover:bg-slate-50"
@@ -730,7 +836,7 @@ export function QuickInquiryForm({
             </>
           ) : (
             <>
-              <span>Fiyat İste</span>
+              <span>Talep Oluştur</span>
             </>
           )}
         </button>

@@ -4,11 +4,10 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   AlertTriangle,
-  Award,
   CheckCircle2,
+  Clock3,
   Loader2,
   RefreshCw,
-  Star,
   Wallet,
 } from "lucide-react";
 import { formatTRY } from "@/types/domain";
@@ -17,11 +16,9 @@ interface SupplierLedgerProfile {
   companyName: string;
   city: string;
   district: string | null;
-  rating: number;
   totalDelivered: number;
   defectCount: number;
   balance: number;
-  specialtyBrands: string[];
   isApproved: boolean;
 }
 
@@ -144,34 +141,21 @@ export default function TedarikciCariPage() {
       ) : (
         <>
           {/* Özet Kartları */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
             <div className="rounded-2xl bg-navy-900 text-white border border-navy-800 p-5 shadow-2xs">
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-300">
-                  Ödenecek Cari Bakiye
+                  Ödeme Durumu
                 </span>
-                <Wallet className="w-4 h-4 text-orange-400" />
+                <Clock3 className="w-4 h-4 text-orange-400" />
               </div>
-              <p className="mt-2.5 text-2xl font-bold">
-                {profile ? formatTRY(profile.balance) : "0 ₺"}
+              <p className="mt-2.5 text-2xl font-bold text-amber-300">
+                Beklemede
               </p>
               <p className="text-[11px] text-slate-300 mt-1">
-                Onaylı hakediş toplamı
-              </p>
-            </div>
-
-            <div className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs">
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-semibold text-slate-500">
-                  Tedarikçi Kalite Puanı
-                </span>
-                <Star className="w-4 h-4 text-orange-500 fill-orange-400" />
-              </div>
-              <p className="mt-2.5 text-2xl font-bold text-navy-900">
-                {profile ? `★ ${profile.rating.toFixed(1)}` : "—"}
-              </p>
-              <p className="text-[11px] text-slate-500 mt-1">
-                5.0 üzerinden performans
+                {profile
+                  ? `Bekleyen hakediş: ${formatTRY(profile.balance)}`
+                  : "Hakediş ödemeleri merkez onayıyla yapılır"}
               </p>
             </div>
 
@@ -206,40 +190,6 @@ export default function TedarikciCariPage() {
             </div>
           </section>
 
-          {/* Uzmanlık Markaları */}
-          {profile && (
-            <section className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <Award className="w-5 h-5 text-orange-500 shrink-0" />
-                <div>
-                  <h2 className="text-sm font-bold text-navy-900">
-                    Uzmanlık Markaları
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Talep bildirimi aldığınız markalar
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                {profile.specialtyBrands.length > 0 ? (
-                  profile.specialtyBrands.map((brand) => (
-                    <span
-                      key={brand}
-                      className="inline-flex items-center rounded-full bg-navy-900/5 border border-navy-900/15 px-3 py-1 text-xs font-semibold text-navy-900"
-                    >
-                      {brand}
-                    </span>
-                  ))
-                ) : (
-                  <span className="text-xs text-slate-500">
-                    Tüm markalar aktif
-                  </span>
-                )}
-              </div>
-            </section>
-          )}
-
           {/* Cari Hareketler Tablosu */}
           <section className="rounded-2xl bg-white border border-slate-200 shadow-2xs overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
@@ -261,7 +211,7 @@ export default function TedarikciCariPage() {
                 </select>
                 <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm">
                   <option value="ALL">Tüm durumlar</option>
-                  <option value="PENDING">Bekleyen</option>
+                  <option value="PENDING">Beklemede</option>
                   <option value="SETTLED">Ödenen</option>
                 </select>
                 <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Açıklamada ara" className="sm:flex-1 rounded-xl border border-slate-300 px-3.5 py-2 text-sm outline-none focus:border-orange-500" />
@@ -329,7 +279,7 @@ export default function TedarikciCariPage() {
                             >
                               {entry.status === "SETTLED"
                                 ? "Ödendi"
-                                : "Bekliyor"}
+                                : "Beklemede"}
                             </span>
                           </td>
                         </tr>

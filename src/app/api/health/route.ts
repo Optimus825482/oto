@@ -6,6 +6,9 @@ export async function GET() {
     await prisma.$queryRaw`SELECT 1`;
     return NextResponse.json({ ok: true, db: "connected" }, { status: 200 });
   } catch {
-    return NextResponse.json({ ok: true, db: "disconnected" }, { status: 200 });
+    return NextResponse.json(
+      { ok: false, db: "disconnected" },
+      { status: 503 }
+    );
   }
 }

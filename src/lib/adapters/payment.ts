@@ -1,8 +1,10 @@
 import crypto from "node:crypto";
+import { toCents } from "@/lib/money";
 
 /**
  * Ödeme sağlayıcı arayüzü. IYZICO_API_KEY ve IYZICO_SECRET_KEY tanımlıysa iyzico
- * Checkout Form, değilse para çekmeyen test (mock) modu kullanılır.
+ * Checkout Form, değilse (yalnızca development/test) para çekmeyen test (mock)
+ * modu kullanılır. Production'da anahtar yoksa sağlayıcı açılmaz.
  * Kart bilgisi hiçbir modda bizim sunucumuza gelmez.
  */
 export interface CheckoutInput {
@@ -190,21 +192,48 @@ function iyzicoProvider(apiKey: string, secretKey: string): PaymentProvider {
   };
 }
 
+/** Mock oturumu: retrieve'da expected ile eşleştirmek için saklanır. */
+const mockSessions = new Map<string, { paymentId: string; amount: number }>();
+const MOCK_SESSION_LIMIT = 500;
+
 const mockProvider: PaymentProvider = {
   name: "mock",
-  async initialize() {
+  async initialize({ paymentId, amount }) {
     const token = `mock-${crypto.randomBytes(16).toString("hex")}`;
+    if (mockSessions.size >= MOCK_SESSION_LIMIT) {
+      const oldest = mockSessions.keys().next().value;
+      if (oldest) mockSessions.delete(oldest);
+    }
+    mockSessions.set(token, { paymentId, amount });
     return { token, paymentUrl: `/odeme/test?token=${token}` };
   },
-  async retrieve(token, _expected, mockResult) {
-    return mockResult === "success"
+  async retrieve(token, expected, mockResult) {
+    const session = mockSessions.get(token);
+    const mismatched = session
+      ? session.paymentId !== expected.paymentId ||
+        toCents(session.amount) !== toCents(expected.amount)
+      : !expected.paymentId.trim() ||
+        !Number.isFinite(expected.amount) ||
+        toCents(expected.amount) <= 0;
+    if (mismatched) {
+      return { status: "FAILURE", reason: "Test ödemesi doğrulanamadı." };
+    }
+    // mockResult yalnızca test mock'unda ve production dışında kabul edilir.
+    const accepted =
+      process.env.NODE_ENV !== "production" && mockResult === "success";
+    return accepted
       ? { status: "SUCCESS", paymentRef: `MOCK-${token.slice(5, 17).toUpperCase()}` }
       : { status: "FAILURE", reason: "Test ödemesi reddedildi." };
   },
 };
 
 export function getPaymentProvider(): PaymentProvider {
-  const apiKey = process.env.IYZICO_API_KEY;
-  const secretKey = process.env.IYZICO_SECRET_KEY;
+  const apiKey = process.env.IYZICO_API_KEY?.trim();
+  const secretKey = process.env.IYZICO_SECRET_KEY?.trim();
+  if (process.env.NODE_ENV === "production" && (!apiKey || !secretKey)) {
+    throw new Error(
+      "Ödeme sağlayıcısı yapılandırılmamış: IYZICO_API_KEY ve IYZICO_SECRET_KEY tanımlanmalıdır."
+    );
+  }
   return apiKey && secretKey ? iyzicoProvider(apiKey, secretKey) : mockProvider;
 }

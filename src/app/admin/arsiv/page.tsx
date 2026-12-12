@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
+  Camera,
   Car,
   CheckCircle2,
   ChevronLeft,
@@ -13,8 +14,10 @@ import {
   Factory,
   FileSpreadsheet,
   FilterX,
+  ImageIcon,
   Pencil,
   Plus,
+  ScanLine,
   Search,
   Sparkles,
   Star,
@@ -23,6 +26,10 @@ import {
   X,
 } from "lucide-react";
 import { PART_CATEGORIES, formatTRY } from "@/types/domain";
+import AdminDataTable, {
+  type AdminTableColumn,
+} from "@/components/admin/AdminDataTable";
+import { compressImageToDataUrl } from "@/lib/image-client";
 
 interface CatalogPartRow {
   id: string;
@@ -80,7 +87,7 @@ interface PartFormState {
   isFeatured: boolean;
 }
 
-const PAGE_LIMIT = 25;
+const PAGE_LIMIT = 100;
 
 const EMPTY_FORM: PartFormState = {
   oemCode: "",
@@ -133,6 +140,8 @@ function escapeCsvCell(value: string | number | boolean | null | undefined): str
 export default function AdminArchivePage() {
   // Filters & pagination
   const [searchInput, setSearchInput] = useState("");
+  const [vinInput, setVinInput] = useState("");
+  const [vinBusy, setVinBusy] = useState(false);
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [brandFilter, setBrandFilter] = useState("");
   const [manufacturerFilter, setManufacturerFilter] = useState("");
@@ -162,6 +171,13 @@ export default function AdminArchivePage() {
   const [savingPart, setSavingPart] = useState(false);
   const [modalError, setModalError] = useState<string | null>(null);
 
+  // Katalog parça görseli (yükleme / mevcut görsel)
+  const [partImagePreview, setPartImagePreview] = useState<string | null>(null);
+  const [partImageDataUrl, setPartImageDataUrl] = useState<string | null>(null);
+  const [partImageProcessing, setPartImageProcessing] = useState(false);
+  const [partImageError, setPartImageError] = useState<string | null>(null);
+  const [partImageRemoved, setPartImageRemoved] = useState(false);
+
   // Bulk import modal
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [bulkText, setBulkText] = useState("");
@@ -175,6 +191,49 @@ export default function AdminArchivePage() {
   // Delete confirmation modal
   const [deleteTarget, setDeleteTarget] = useState<CatalogPartRow | null>(null);
   const [deleting, setDeleting] = useState(false);
+
+  // Şase (VIN) ile arama: VIN çözümlenip marka filtresine aktarılır.
+  async function handleVinSearch() {
+    const vin = vinInput.trim().toUpperCase();
+    if (vin.length !== 17) {
+      setFeedback({
+        type: "error",
+        text: "Şase numarası 17 karakter olmalıdır.",
+      });
+      return;
+    }
+    setVinBusy(true);
+    setFeedback(null);
+    try {
+      const res = await fetch("/api/vin/decode", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ vin }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.valid) {
+        setFeedback({
+          type: "error",
+          text: data?.error || "Şase numarası çözümlenemedi.",
+        });
+        return;
+      }
+      const brandLabel: string = data.brand || "";
+      setSearchInput(brandLabel);
+      setPage(1);
+      setVinInput("");
+      setFeedback({
+        type: "success",
+        text: `VIN çözümlendi: ${brandLabel}${
+          data.modelYear ? ` (${data.modelYear})` : ""
+        }. Arşiv bu markaya göre filtrelendi.`,
+      });
+    } catch {
+      setFeedback({ type: "error", text: "VIN servisine ulaşılamadı." });
+    } finally {
+      setVinBusy(false);
+    }
+  }
 
   const fetchSeqRef = useRef(0);
 
@@ -296,7 +355,45 @@ export default function AdminArchivePage() {
     setEditingPart(null);
     setPartForm(EMPTY_FORM);
     setModalError(null);
+    setPartImagePreview(null);
+    setPartImageDataUrl(null);
+    setPartImageRemoved(false);
+    setPartImageError(null);
     setPartModalOpen(true);
+  }
+
+  function resetPartImageState(url: string | null) {
+    setPartImagePreview(url);
+    setPartImageDataUrl(null);
+    setPartImageRemoved(false);
+    setPartImageError(null);
+  }
+
+  async function handlePartImageSelected(file: File | undefined) {
+    setPartImageError(null);
+    if (!file) return;
+    setPartImageProcessing(true);
+    try {
+      const dataUrl = await compressImageToDataUrl(file);
+      setPartImageDataUrl(dataUrl);
+      setPartImagePreview(dataUrl);
+      setPartImageRemoved(false);
+    } catch (err) {
+      setPartImageError(
+        err instanceof Error
+          ? err.message
+          : "Görsel işlenemedi. Başka bir fotoğraf deneyin."
+      );
+    } finally {
+      setPartImageProcessing(false);
+    }
+  }
+
+  function removePartImage() {
+    setPartImageDataUrl(null);
+    setPartImagePreview(null);
+    setPartImageRemoved(true);
+    setPartImageError(null);
   }
 
   function openEditModal(part: CatalogPartRow) {
@@ -316,6 +413,7 @@ export default function AdminArchivePage() {
         part.referencePrice != null ? String(part.referencePrice) : "",
       isFeatured: part.isFeatured,
     });
+    resetPartImageState(part.imageUrl ?? null);
     setModalError(null);
     setPartModalOpen(true);
   }
@@ -372,6 +470,11 @@ export default function AdminArchivePage() {
             manufacturer: partForm.manufacturer.trim(),
             referencePrice: parsedPrice ?? null,
             isFeatured: partForm.isFeatured,
+            ...(partImageDataUrl
+              ? { imageDataUrl: partImageDataUrl }
+              : partImageRemoved
+                ? { removeImage: true }
+                : {}),
           }
         : {
             oemCode: partForm.oemCode.trim(),
@@ -386,6 +489,7 @@ export default function AdminArchivePage() {
             manufacturer: partForm.manufacturer.trim(),
             referencePrice: parsedPrice,
             isFeatured: partForm.isFeatured,
+            ...(partImageDataUrl ? { imageDataUrl: partImageDataUrl } : {}),
           };
 
       const res = await fetch(endpoint, {
@@ -701,6 +805,226 @@ export default function AdminArchivePage() {
     }
   }
 
+  const columns: AdminTableColumn<CatalogPartRow>[] = [
+    {
+      accessorKey: "oemCode",
+      header: "OEM & Çapraz Kodlar",
+      sortFn: "alphanumeric",
+      enableColumnFilter: false,
+      cell: ({ row }) => {
+        const part = row.original;
+        return (
+          <div className="flex items-start gap-2.5">
+            {part.imageUrl ? (
+              <img
+                src={part.imageUrl}
+                alt=""
+                loading="lazy"
+                decoding="async"
+                className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 object-cover"
+              />
+            ) : (
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-slate-300 bg-slate-50">
+                <ImageIcon className="h-4 w-4 text-slate-400" />
+              </span>
+            )}
+            <div className="min-w-0">
+              <p className="font-mono text-sm font-extrabold text-navy-900">
+                {part.oemCode}
+              </p>
+              {part.crossRefCodes.length > 0 ? (
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {part.crossRefCodes.map((code) => (
+                    <span
+                      key={code}
+                      className="rounded border border-slate-200/70 bg-slate-100 px-1.5 py-0.5 font-mono text-[10px] text-slate-700"
+                    >
+                      {code}
+                    </span>
+                  ))}
+                </div>
+              ) : (
+                <span className="mt-1 inline-block text-[11px] text-slate-500">
+                  Çapraz kod yok
+                </span>
+              )}
+            </div>
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "hwCode",
+      header: "HW / SW",
+      enableSorting: false,
+      enableColumnFilter: false,
+      cell: ({ row }) => {
+        const part = row.original;
+        return part.hwCode || part.swCode ? (
+          <div className="space-y-1 font-mono">
+            {part.hwCode && (
+              <p className="text-slate-800">
+                <span className="mr-1 text-[10px] font-bold text-slate-500">
+                  HW
+                </span>
+                {part.hwCode}
+              </p>
+            )}
+            {part.swCode && (
+              <p className="text-slate-600">
+                <span className="mr-1 text-[10px] font-bold text-slate-500">
+                  SW
+                </span>
+                {part.swCode}
+              </p>
+            )}
+          </div>
+        ) : (
+          <span className="text-slate-500">—</span>
+        );
+      },
+    },
+    {
+      accessorKey: "brand",
+      header: "Marka & Model / Motor",
+      enableSorting: false,
+      enableColumnFilter: false,
+      cell: ({ row }) => {
+        const part = row.original;
+        return (
+          <div>
+            <p className="font-bold text-navy-900">{part.brand}</p>
+            <p className="mt-0.5 text-slate-700">{part.model}</p>
+            {(part.yearRange || part.engineCode) && (
+              <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500">
+                {part.yearRange && (
+                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-medium">
+                    {part.yearRange}
+                  </span>
+                )}
+                {part.engineCode && (
+                  <span className="rounded bg-orange-50 px-1.5 py-0.5 font-mono font-semibold text-orange-700">
+                    {part.engineCode}
+                  </span>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "category",
+      header: "Kategori & Üretici",
+      filterFn: "includesString",
+      enableSorting: false,
+      meta: {
+        filterOptions: PART_CATEGORIES.map((category) => ({
+          label: category.label,
+          value: category.code,
+        })),
+      },
+      cell: ({ row }) => {
+        const part = row.original;
+        const badgeStyle =
+          CATEGORY_BADGE_STYLES[part.category] || CATEGORY_BADGE_STYLES.OTHER;
+        return (
+          <div>
+            <span
+              className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-bold ${badgeStyle}`}
+              title={CATEGORY_MAP.get(part.category) || part.category}
+            >
+              {part.category}
+            </span>
+            <p className="mt-1.5 font-semibold text-slate-700">
+              {part.manufacturer}
+            </p>
+          </div>
+        );
+      },
+    },
+    {
+      accessorKey: "referencePrice",
+      header: "Referans Fiyat",
+      sortFn: "basic",
+      enableColumnFilter: false,
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const part = row.original;
+        return (
+          <span className="whitespace-nowrap font-bold tabular-nums text-navy-900">
+            {part.referencePrice != null
+              ? formatTRY(part.referencePrice)
+              : "—"}
+          </span>
+        );
+      },
+    },
+    {
+      id: "isFeatured",
+      header: "Vitrin",
+      enableSorting: false,
+      enableColumnFilter: false,
+      meta: { align: "center" },
+      cell: ({ row }) => {
+        const part = row.original;
+        const isFeaturedBusy = busyFeaturedId === part.id;
+        return (
+          <button
+            type="button"
+            disabled={isFeaturedBusy}
+            onClick={() => handleToggleFeatured(part)}
+            title={part.isFeatured ? "Vitrinden çıkar" : "Vitrinde öne çıkar"}
+            aria-label={
+              part.isFeatured ? "Vitrinden çıkar" : "Vitrinde öne çıkar"
+            }
+            className={`inline-flex h-8 w-8 items-center justify-center rounded-xl border transition-colors cursor-pointer active:scale-[0.97] disabled:opacity-50 ${
+              part.isFeatured
+                ? "bg-orange-50 border-orange-200 text-orange-500 hover:bg-orange-100"
+                : "bg-white border-slate-200 text-slate-300 hover:text-orange-400 hover:border-orange-200"
+            }`}
+          >
+            <Star
+              className={`w-4 h-4 ${part.isFeatured ? "fill-orange-500" : ""}`}
+            />
+          </button>
+        );
+      },
+    },
+    {
+      id: "actions",
+      header: "İşlem",
+      enableSorting: false,
+      enableColumnFilter: false,
+      meta: { align: "right" },
+      cell: ({ row }) => {
+        const part = row.original;
+        return (
+          <div className="inline-flex items-center justify-end gap-1.5">
+            <button
+              type="button"
+              onClick={() => openEditModal(part)}
+              aria-label={`${part.oemCode} düzenle`}
+              title="Düzenle"
+              className="inline-flex items-center justify-center rounded-lg border border-slate-200 p-2 text-slate-600 transition-colors hover:border-orange-500 hover:text-orange-700 cursor-pointer active:scale-[0.97]"
+            >
+              <Pencil className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => setDeleteTarget(part)}
+              aria-label={`${part.oemCode} sil`}
+              title="Sil"
+              className="inline-flex items-center justify-center rounded-lg border border-rose-200 p-2 text-rose-600 transition-colors hover:border-rose-600 hover:bg-rose-600 hover:text-white cursor-pointer active:scale-[0.97]"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          </div>
+        );
+      },
+    },
+  ];
+
   const startIndex = total === 0 ? 0 : (page - 1) * PAGE_LIMIT + 1;
   const endIndex = Math.min(total, page * PAGE_LIMIT);
 
@@ -741,7 +1065,7 @@ export default function AdminArchivePage() {
           <button
             type="button"
             onClick={openAddModal}
-            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs transition-[background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>+ Yeni Parça Ekle</span>
@@ -884,6 +1208,30 @@ export default function AdminArchivePage() {
             </select>
           </div>
 
+          <div className="mt-3 flex flex-col gap-2 sm:flex-row sm:items-center">
+            <div className="relative flex-1">
+              <ScanLine className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+              <input
+                type="text"
+                value={vinInput}
+                onChange={(e) =>
+                  setVinInput(e.target.value.toUpperCase().slice(0, 17))
+                }
+                placeholder="17 haneli şase (VIN) ile ara — örn. WVWZZZ1KZBW209311"
+                aria-label="Şase numarası ile ara"
+                className="w-full rounded-xl border border-slate-200 bg-slate-50 py-2.5 pl-10 pr-3 font-mono text-xs focus:border-orange-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 sm:text-sm"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={handleVinSearch}
+              disabled={vinBusy || vinInput.trim().length !== 17}
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-navy-900 px-4 py-2.5 text-xs font-bold text-white transition-[background-color,transform] duration-150 hover:bg-navy-800 active:scale-[0.97] disabled:opacity-50"
+            >
+              {vinBusy ? "Çözümleniyor..." : "Şase ile Ara"}
+            </button>
+          </div>
+
           <div className="lg:col-span-3 flex flex-wrap items-center justify-between lg:justify-end gap-2">
             <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-xs font-bold text-navy-900 cursor-pointer select-none">
               <input
@@ -914,190 +1262,16 @@ export default function AdminArchivePage() {
       {/* Data Table (Desktop) & Cards (Mobile) */}
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         {/* Desktop Table */}
-        <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-left border-collapse">
-            <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                <th className="py-3.5 px-4">OEM &amp; Çapraz Kodlar</th>
-                <th className="py-3.5 px-4">HW / SW</th>
-                <th className="py-3.5 px-4">Marka &amp; Model / Motor</th>
-                <th className="py-3.5 px-4">Kategori &amp; Üretici</th>
-                <th className="py-3.5 px-4 text-right">Referans Fiyat</th>
-                <th className="py-3.5 px-4 text-center">Vitrin</th>
-                <th className="py-3.5 px-4 text-right">İşlem</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
-              {loading ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="py-12 text-center text-sm text-slate-500"
-                  >
-                    OEM arşivi yükleniyor...
-                  </td>
-                </tr>
-              ) : items.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={7}
-                    className="py-12 text-center text-sm text-slate-500"
-                  >
-                    Seçili filtrelere uygun parça kaydı bulunamadı.
-                  </td>
-                </tr>
-              ) : (
-                items.map((part) => {
-                  const badgeStyle =
-                    CATEGORY_BADGE_STYLES[part.category] ||
-                    CATEGORY_BADGE_STYLES.OTHER;
-                  const isFeaturedBusy = busyFeaturedId === part.id;
-                  return (
-                    <tr
-                      key={part.id}
-                      className="hover:bg-slate-50/80 transition-colors align-top"
-                    >
-                      <td className="py-3.5 px-4">
-                        <p className="font-mono text-sm font-extrabold text-navy-900">
-                          {part.oemCode}
-                        </p>
-                        {part.crossRefCodes.length > 0 ? (
-                          <div className="flex flex-wrap gap-1 mt-1.5 max-w-[260px]">
-                            {part.crossRefCodes.map((code) => (
-                              <span
-                                key={code}
-                                className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200/70"
-                              >
-                                {code}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-400 mt-1 inline-block">
-                            Çapraz kod yok
-                          </span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4 font-mono">
-                        {part.hwCode || part.swCode ? (
-                          <div className="space-y-1">
-                            {part.hwCode && (
-                              <p className="text-slate-800">
-                                <span className="text-[10px] font-bold text-slate-400 mr-1">
-                                  HW
-                                </span>
-                                {part.hwCode}
-                              </p>
-                            )}
-                            {part.swCode && (
-                              <p className="text-slate-600">
-                                <span className="text-[10px] font-bold text-slate-400 mr-1">
-                                  SW
-                                </span>
-                                {part.swCode}
-                              </p>
-                            )}
-                          </div>
-                        ) : (
-                          <span className="text-slate-400">—</span>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <p className="font-bold text-navy-900">{part.brand}</p>
-                        <p className="text-slate-700 mt-0.5">{part.model}</p>
-                        {(part.yearRange || part.engineCode) && (
-                          <div className="flex flex-wrap items-center gap-1.5 mt-1 text-[11px] text-slate-500">
-                            {part.yearRange && (
-                              <span className="px-1.5 py-0.5 rounded bg-slate-100 font-medium">
-                                {part.yearRange}
-                              </span>
-                            )}
-                            {part.engineCode && (
-                              <span className="font-mono px-1.5 py-0.5 rounded bg-orange-50 text-orange-700 font-semibold">
-                                {part.engineCode}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                      </td>
-
-                      <td className="py-3.5 px-4">
-                        <span
-                          className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-bold border ${badgeStyle}`}
-                          title={
-                            CATEGORY_MAP.get(part.category) || part.category
-                          }
-                        >
-                          {part.category}
-                        </span>
-                        <p className="text-slate-700 font-semibold mt-1.5">
-                          {part.manufacturer}
-                        </p>
-                      </td>
-
-                      <td className="py-3.5 px-4 text-right font-bold text-navy-900 whitespace-nowrap">
-                        {part.referencePrice != null
-                          ? formatTRY(part.referencePrice)
-                          : "—"}
-                      </td>
-
-                      <td className="py-3.5 px-4 text-center">
-                        <button
-                          type="button"
-                          disabled={isFeaturedBusy}
-                          onClick={() => handleToggleFeatured(part)}
-                          title={
-                            part.isFeatured
-                              ? "Vitrinden çıkar"
-                              : "Vitrinde öne çıkar"
-                          }
-                          aria-label={
-                            part.isFeatured
-                              ? "Vitrinden çıkar"
-                              : "Vitrinde öne çıkar"
-                          }
-                          className={`inline-flex items-center justify-center w-8 h-8 rounded-xl border transition-colors cursor-pointer disabled:opacity-50 ${
-                            part.isFeatured
-                              ? "bg-orange-50 border-orange-200 text-orange-500 hover:bg-orange-100"
-                              : "bg-white border-slate-200 text-slate-300 hover:text-orange-400 hover:border-orange-200"
-                          }`}
-                        >
-                          <Star
-                            className={`w-4 h-4 ${
-                              part.isFeatured ? "fill-orange-500" : ""
-                            }`}
-                          />
-                        </button>
-                      </td>
-
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="inline-flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEditModal(part)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-navy-900 hover:text-white text-navy-900 font-bold text-[11px] transition-colors cursor-pointer"
-                          >
-                            <Pencil className="w-3.5 h-3.5" />
-                            <span>Düzenle</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(part)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 hover:bg-rose-600 hover:text-white text-rose-700 font-bold text-[11px] transition-colors cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Sil</span>
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+        <div className="hidden md:block">
+          <AdminDataTable<CatalogPartRow>
+            data={items}
+            columns={columns}
+            getRowId={(part) => part.id}
+            emptyText="Bu filtreyle eşleşen parça yok."
+            loading={loading}
+            rowHeight={72}
+            height={560}
+          />
         </div>
 
         {/* Mobile Cards */}
@@ -1499,6 +1673,79 @@ export default function AdminArchivePage() {
                     </span>
                   </label>
                 </div>
+
+                {/* Parça Görseli */}
+                <div className="sm:col-span-2">
+                  <label className="block text-xs font-bold text-navy-900 mb-1.5">
+                    Parça Görseli
+                  </label>
+                  <p className="text-[11px] text-slate-500 mb-2">
+                    Müşteri vitrininde ürün kartında görünür. JPG, PNG veya WebP.
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-3">
+                    {partImagePreview ? (
+                      <>
+                        <img
+                          src={partImagePreview}
+                          alt="Parça görseli önizleme"
+                          className="h-20 w-20 rounded-xl border border-slate-200 object-cover"
+                        />
+                        <div className="space-y-1.5">
+                          <label
+                            htmlFor="catalog-part-image"
+                            className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-navy-900 transition-colors hover:border-orange-500"
+                          >
+                            <Camera className="h-3.5 w-3.5" />
+                            Değiştir
+                          </label>
+                          <button
+                            type="button"
+                            onClick={removePartImage}
+                            className="block text-xs font-semibold text-rose-700 hover:text-rose-800"
+                          >
+                            Görseli Kaldır
+                          </button>
+                        </div>
+                      </>
+                    ) : (
+                      <label
+                        htmlFor="catalog-part-image"
+                        className="inline-flex cursor-pointer items-center gap-2 rounded-xl border-2 border-dashed border-slate-300 px-4 py-2.5 text-xs font-bold text-slate-600 transition-[border-color,color] hover:border-orange-500 hover:text-orange-700"
+                      >
+                        {partImageProcessing ? (
+                          <span>İşleniyor...</span>
+                        ) : (
+                          <>
+                            <ImageIcon className="h-4 w-4" />
+                            Görsel Seç
+                          </>
+                        )}
+                      </label>
+                    )}
+
+                    <input
+                      id="catalog-part-image"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      className="sr-only"
+                      disabled={partImageProcessing}
+                      onChange={(event) => {
+                        void handlePartImageSelected(event.target.files?.[0]);
+                        event.target.value = "";
+                      }}
+                    />
+                  </div>
+
+                  {partImageError && (
+                    <p
+                      role="alert"
+                      className="mt-2 text-xs font-semibold text-rose-700"
+                    >
+                      {partImageError}
+                    </p>
+                  )}
+                </div>
               </div>
 
               <div className="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-200">
@@ -1512,8 +1759,8 @@ export default function AdminArchivePage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={savingPart}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs disabled:opacity-50 cursor-pointer transition-colors"
+                  disabled={savingPart || partImageProcessing}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 text-white text-xs sm:text-sm font-bold shadow-xs disabled:opacity-50 cursor-pointer transition-[background-color,transform] duration-150 active:scale-[0.97]"
                 >
                   <CheckCircle2 className="w-4 h-4" />
                   <span>

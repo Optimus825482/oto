@@ -1,37 +1,44 @@
 import crypto from "node:crypto";
-import type { Payment, Prisma } from "@prisma/client";
+import { PaymentTxnStatus, type Payment, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { publishChange } from "@/lib/events";
 import { generateCargoLabel } from "@/lib/adapters/cargo";
 import { sendNotification } from "@/lib/adapters/notifications";
+import { checkoutDetailsSchema } from "@/lib/checkout-details";
+import { roundMoney } from "@/lib/money";
 
-/** Ödeme başlatılırken sabitlenen sipariş bilgileri. */
-export interface CheckoutDetails {
-  supplierId: string | null; // null = kendi stoğumuzdan satış
-  purchasePrice: number;
-  deliveryAddress: string;
-  invoiceType: "INDIVIDUAL" | "CORPORATE";
-  taxInfo?: Record<string, unknown>;
-  coreExchangeRequested: boolean;
-  coreDepositAmount: number;
-  vinProgrammingRequested: boolean;
-  vinProgrammingFee: number;
-}
+export type { CheckoutDetails } from "@/lib/checkout-details";
 
 /**
  * Doğrulanmış ödemeyi siparişe çevirir; stok satışında adedi bir düşer.
  * Aynı ödeme iki kez gelirse ikinci çağrı hiçbir şey yapmaz.
+ * Geçersiz veride sipariş oluşmaz: hata fırlatılır, transaction geri alınır.
  */
 export async function completePayment(payment: Payment, paymentRef: string) {
-  const details = payment.detailsJson as unknown as CheckoutDetails;
+  const parsedDetails = checkoutDetailsSchema.safeParse(payment.detailsJson);
+  if (!parsedDetails.success) {
+    console.error("Invalid checkout details", {
+      paymentId: payment.id,
+      issues: parsedDetails.error.issues,
+    });
+    throw new Error("Sipariş bilgileri geçersiz: ödeme siparişe çevrilemedi.");
+  }
+  const details = parsedDetails.data;
   const isStockSale = details.supplierId === null;
   const orderNo = `SIP-${crypto.randomInt(100000, 999999)}`;
-  const shippingCost = 350;
+
+  const customerPrice = roundMoney(payment.amount);
+  const purchasePrice = roundMoney(details.purchasePrice);
+  const shippingCost = roundMoney(350);
+  const serviceFee = roundMoney(details.vinProgrammingFee);
+  const discount = roundMoney(details.coreDepositAmount);
+  const netProfit = roundMoney(customerPrice - purchasePrice - shippingCost);
+  if (netProfit < 0) throw new Error("Kâr negatif: sipariş durduruldu");
 
   const result = await prisma.$transaction(async (tx) => {
     const claimed = await tx.payment.updateMany({
-      where: { id: payment.id, status: "PENDING" },
-      data: { status: "SUCCESS", providerRef: paymentRef },
+      where: { id: payment.id, status: PaymentTxnStatus.PENDING },
+      data: { status: PaymentTxnStatus.SUCCESS, providerRef: paymentRef },
     });
     if (claimed.count === 0) return null;
 
@@ -42,7 +49,10 @@ export async function completePayment(payment: Payment, paymentRef: string) {
     if (inquiry.order) {
       // Aynı talep için ikinci tahsilat: elle iade gerekir.
       console.error("Duplicate payment, refund needed", { paymentRef });
-      await tx.payment.update({ where: { id: payment.id }, data: { status: "DUPLICATE" } });
+      await tx.payment.update({
+        where: { id: payment.id },
+        data: { status: PaymentTxnStatus.DUPLICATE },
+      });
       return null;
     }
 
@@ -52,10 +62,12 @@ export async function completePayment(payment: Payment, paymentRef: string) {
         orderNo,
         inquiryId: inquiry.id,
         supplierId: details.supplierId,
-        customerPrice: payment.amount,
-        purchasePrice: details.purchasePrice,
+        customerPrice,
+        purchasePrice,
         shippingCost,
-        netProfit: payment.amount - details.purchasePrice - shippingCost,
+        netProfit,
+        serviceFee,
+        discount,
         paymentStatus: "ESCROW_HELD",
         paymentRef,
         inboundCargoCode: inbound?.cargoCode,
@@ -64,27 +76,33 @@ export async function completePayment(payment: Payment, paymentRef: string) {
         invoiceType: details.invoiceType,
         taxInfoJson: details.taxInfo as Prisma.InputJsonValue | undefined,
         coreExchangeRequested: details.coreExchangeRequested,
-        coreDepositAmount: details.coreDepositAmount,
+        coreDepositAmount: roundMoney(details.coreDepositAmount),
         vinProgrammingRequested: details.vinProgrammingRequested,
-        vinProgrammingFee: details.vinProgrammingFee,
+        vinProgrammingFee: roundMoney(details.vinProgrammingFee),
         status: "PAID",
       },
     });
-    await tx.inquiry.update({ where: { id: inquiry.id }, data: { status: "PAID" } });
+    await tx.inquiry.update({
+      where: { id: inquiry.id },
+      data: { status: "PAID" },
+    });
 
     if (isStockSale) {
+      const normalizedPartCode = inquiry.normalizedPartCode?.trim();
+      if (!normalizedPartCode) {
+        throw new Error("Stok satışında parça kodu zorunlu");
+      }
       const item = await tx.stockItem.findFirst({
-        where: { normalizedCode: inquiry.normalizedPartCode ?? "", quantity: { gt: 0 } },
+        where: { normalizedCode: normalizedPartCode, quantity: { gt: 0 } },
         orderBy: { createdAt: "asc" },
       });
-      const taken = item
-        ? await tx.stockItem.updateMany({
-            where: { id: item.id, quantity: { gt: 0 } },
-            data: { quantity: { decrement: 1 } },
-          })
-        : null;
-      if (!taken?.count) {
-        console.error("Paid stock sale without remaining stock", { orderNo });
+      if (!item) throw new Error("Stokta parça bulunamadı: sipariş durduruldu");
+      const taken = await tx.stockItem.updateMany({
+        where: { id: item.id, quantity: { gt: 0 } },
+        data: { quantity: { decrement: 1 } },
+      });
+      if (taken.count === 0) {
+        throw new Error("Stok eşzamanlı tükendi: sipariş durduruldu");
       }
     }
 
