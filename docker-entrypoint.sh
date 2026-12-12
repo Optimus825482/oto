@@ -14,6 +14,13 @@ echo "[OtoBeyinPazari] Veritabanı migrasyonları uygulanıyor..."
 # 2) tüm migration'ları uygulanmış olarak işaretle.
 baseline_existing_schema() {
   echo "[OtoBeyinPazari] Mevcut şema tespit edildi (migration geçmişi yok)."
+  echo "[OtoBeyinPazari] Veri koruyan ön hizalama uygulanıyor..."
+
+  if ! "$PRISMA" db execute --stdin --schema="$SCHEMA" < ./prisma/pre-push-fixups.sql; then
+    echo "[OtoBeyinPazari] Ön hizalama başarısız; şema beklenen yapıda değil."
+    exit 1
+  fi
+
   echo "[OtoBeyinPazari] Şema güncel Prisma modeline hizalanıyor (db push, veri kaybı yok)..."
 
   if ! "$PRISMA" db push --skip-generate --schema="$SCHEMA"; then
