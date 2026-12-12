@@ -16,8 +16,8 @@ import {
   Star,
   Truck,
   User,
-  X,
 } from "lucide-react";
+import { Sheet } from "@/components/ui/Sheet";
 import { calculateCustomerPrice } from "@/lib/pricing";
 import {
   INQUIRY_STATUS_LABELS,
@@ -751,37 +751,30 @@ export default function RfqComparePanel({
           </div>
         )}
 
-        {photoViewer && (
-          <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Tedarikçi parça görselleri"
-            className="fixed inset-0 z-[80] flex items-center justify-center bg-navy-950/90 p-4"
-            onClick={() => setPhotoViewer(null)}
-          >
-            <button
-              type="button"
-              onClick={() => setPhotoViewer(null)}
-              aria-label="Görselleri kapat"
-              className="absolute right-4 top-4 rounded-lg bg-white/10 p-2 text-white hover:bg-white/20 transition-colors"
-            >
-              <X className="h-5 w-5" />
-            </button>
-            <div
-              className="flex max-h-[85vh] max-w-4xl flex-wrap items-center justify-center gap-3 overflow-y-auto"
-              onClick={(event) => event.stopPropagation()}
-            >
-              {photoViewer.map((photo, index) => (
-                <img
-                  key={`${photo}-${index}`}
-                  src={photo}
-                  alt={`Parça görseli ${index + 1}`}
-                  className="max-h-[70vh] max-w-full rounded-xl object-contain"
-                />
-              ))}
-            </div>
+        <Sheet
+          open={Boolean(photoViewer)}
+          onOpenChange={(open) => {
+            if (!open) setPhotoViewer(null);
+          }}
+          title="Tedarikçi parça görselleri"
+          hideTitle
+          side="responsive"
+          tone="dark"
+          closeLabel="Görselleri kapat"
+          className="[--obp-sheet-max:56rem]"
+          bodyClassName="obp-sheet-body--flush"
+        >
+          <div className="flex max-h-[75dvh] flex-wrap items-center justify-center gap-3 overflow-y-auto p-4">
+            {photoViewer?.map((photo, index) => (
+              <img
+                key={`${photo}-${index}`}
+                src={photo}
+                alt={`Parça görseli ${index + 1}`}
+                className="max-h-[65dvh] max-w-full rounded-xl object-contain"
+              />
+            ))}
           </div>
-        )}
+        </Sheet>
       </div>
     </div>
   );

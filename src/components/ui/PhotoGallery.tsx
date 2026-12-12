@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
-import { X, ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
+import React, { useEffect, useState } from "react";
+import { ChevronLeft, ChevronRight, ImageOff } from "lucide-react";
+import { Sheet } from "@/components/ui/Sheet";
 
 interface PhotoGalleryProps {
   photos: string[];
@@ -25,12 +26,10 @@ export function PhotoGallery({
   const [failed, setFailed] = useState<Record<number, boolean>>({});
 
   const safeIndex = Math.min(activeIndex, Math.max(0, photos.length - 1));
-  const close = useCallback(() => setOpen(false), []);
 
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") close();
       if (event.key === "ArrowRight") {
         setActiveIndex((index) => (index + 1) % photos.length);
       }
@@ -41,13 +40,8 @@ export function PhotoGallery({
       }
     };
     window.addEventListener("keydown", onKeyDown);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => {
-      window.removeEventListener("keydown", onKeyDown);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open, photos.length, close]);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [open, photos.length]);
 
   if (photos.length === 0) {
     return (
@@ -125,33 +119,27 @@ export function PhotoGallery({
 
       {caption && <p className="mt-2 text-xs text-slate-500">{caption}</p>}
 
-      {open && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={alt}
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-navy-950/90 p-4"
-          onClick={close}
-        >
-          <button
-            type="button"
-            onClick={close}
-            aria-label="Görseli kapat"
-            className="absolute right-4 top-4 rounded-lg bg-white/10 p-2 text-white hover:bg-white/20 transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
-
+      <Sheet
+        open={open}
+        onOpenChange={setOpen}
+        title={alt}
+        hideTitle
+        side="responsive"
+        closeLabel="Görseli kapat"
+        className="[--obp-sheet-max:56rem] bg-navy-950"
+        bodyClassName="obp-sheet-body--flush"
+        tone="dark"
+      >
+        <div className="relative flex min-h-[60dvh] items-center justify-center p-4">
           {photos.length > 1 && (
             <>
               <button
                 type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
+                onClick={() =>
                   setActiveIndex(
                     (index) => (index - 1 + photos.length) % photos.length
-                  );
-                }}
+                  )
+                }
                 aria-label="Önceki görsel"
                 className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-white hover:bg-white/20 transition-colors"
               >
@@ -159,10 +147,9 @@ export function PhotoGallery({
               </button>
               <button
                 type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setActiveIndex((index) => (index + 1) % photos.length);
-                }}
+                onClick={() =>
+                  setActiveIndex((index) => (index + 1) % photos.length)
+                }
                 aria-label="Sonraki görsel"
                 className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-white/10 p-3 text-white hover:bg-white/20 transition-colors"
               >
@@ -174,11 +161,10 @@ export function PhotoGallery({
           <img
             src={photos[safeIndex]}
             alt={alt}
-            onClick={(event) => event.stopPropagation()}
-            className="max-h-[85vh] max-w-full rounded-xl object-contain"
+            className="max-h-[75dvh] max-w-full rounded-xl object-contain"
           />
         </div>
-      )}
+      </Sheet>
     </div>
   );
 }

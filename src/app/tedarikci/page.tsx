@@ -18,11 +18,11 @@ import {
   Truck,
   Wallet,
   Camera,
-  X,
 } from "lucide-react";
 import RfqOfferModal, {
   type SupplierRfqItem,
 } from "@/components/supplier/RfqOfferModal";
+import { Sheet } from "@/components/ui/Sheet";
 import { DEFAULT_COMPANY_INFO } from "@/lib/company-info";
 import {
   formatTRY,
@@ -420,30 +420,29 @@ export default function TedarikciRfqPage() {
       />
 
       {/* Müşteri görseli lightbox */}
-      {customerPhoto && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Müşteri parça fotoğrafı"
-          className="fixed inset-0 z-[80] flex items-center justify-center bg-navy-950/90 p-4"
-          onClick={() => setCustomerPhoto(null)}
-        >
-          <button
-            type="button"
-            onClick={() => setCustomerPhoto(null)}
-            aria-label="Görseli kapat"
-            className="absolute right-4 top-4 rounded-lg bg-white/10 p-2 text-white hover:bg-white/20 transition-colors"
-          >
-            <X className="h-5 w-5" />
-          </button>
-          <img
-            src={customerPhoto}
-            alt="Müşteri parça fotoğrafı"
-            onClick={(event) => event.stopPropagation()}
-            className="max-h-[85vh] max-w-full rounded-xl object-contain"
-          />
+      <Sheet
+        open={Boolean(customerPhoto)}
+        onOpenChange={(open) => {
+          if (!open) setCustomerPhoto(null);
+        }}
+        title="Müşteri parça fotoğrafı"
+        hideTitle
+        side="responsive"
+        tone="dark"
+        closeLabel="Görseli kapat"
+        className="[--obp-sheet-max:56rem]"
+        bodyClassName="obp-sheet-body--flush"
+      >
+        <div className="flex min-h-[50dvh] items-center justify-center p-4">
+          {customerPhoto && (
+            <img
+              src={customerPhoto}
+              alt="Müşteri parça fotoğrafı"
+              className="max-h-[75dvh] max-w-full rounded-xl object-contain"
+            />
+          )}
         </div>
-      )}
+      </Sheet>
     </div>
   );
 }

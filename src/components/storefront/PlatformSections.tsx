@@ -3,9 +3,8 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Boxes, FileCheck2, Microscope, PackageSearch, ShieldCheck, Smartphone, Store } from "lucide-react";
+import { FileCheck2, Microscope, PackageSearch, ShieldCheck, Smartphone, Store } from "lucide-react";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
-import { PART_CATEGORIES } from "@/types/domain";
 
 const WRAP = "max-w-6xl mx-auto px-4 sm:px-6";
 const BUTTON =
@@ -30,31 +29,11 @@ const PILLARS = [
 ] as const;
 
 export interface PlatformSectionsProps {
-  initialCategory?: string;
   catalogSlot?: React.ReactNode;
 }
 
-const CATEGORY_EVENT = "obp:category";
-
-export function PlatformSections({
-  initialCategory = "ALL",
-  catalogSlot,
-}: PlatformSectionsProps) {
+export function PlatformSections({ catalogSlot }: PlatformSectionsProps) {
   const router = useRouter();
-  const [selectedCategory, setSelectedCategory] =
-    React.useState(initialCategory);
-
-  function selectCategory(code: string) {
-    setSelectedCategory(code);
-    // Katalog adası ayrı bileşen; seçim olayla taşınır.
-    window.dispatchEvent(new CustomEvent(CATEGORY_EVENT, { detail: code }));
-    document.getElementById("katalog")?.scrollIntoView({
-      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
-        ? "auto"
-        : "smooth",
-      block: "start",
-    });
-  }
   const [code, setCode] = useState("");
 
   function handleTrack(e: React.FormEvent) {
@@ -76,42 +55,6 @@ export function PlatformSections({
             </li>
           ))}
         </ul>
-      </section>
-
-      <section aria-labelledby="kategori-baslik" className="border-y border-slate-200 bg-white">
-        <div className={`${WRAP} py-14 sm:py-20 space-y-8`}>
-          <div className="space-y-2">
-            <SectionTitle id="kategori-baslik" overline="PARÇA GRUPLARI" title="Hangi elektronik parçaları buluyoruz?" />
-            <p className="text-sm text-slate-600">
-              Bir kategoriye dokunun; aşağıdaki canlı katalog o gruba göre filtrelensin.
-            </p>
-          </div>
-          <ul className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {PART_CATEGORIES.map((cat) => {
-              const active = selectedCategory === cat.code;
-              return (
-                <li key={cat.code}>
-                  <button
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => selectCategory(cat.code)}
-                    className={`flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition-[transform,border-color,background-color] duration-150 ease-out active:scale-[0.98] cursor-pointer motion-reduce:transition-none ${
-                      active
-                        ? "border-orange-500 bg-orange-50"
-                        : "border-slate-200 bg-white hover:border-orange-400"
-                    }`}
-                  >
-                    <Boxes
-                      className={`w-4 h-4 shrink-0 ${active ? "text-orange-600" : "text-navy-700"}`}
-                      aria-hidden="true"
-                    />
-                    <span className="min-w-0 text-sm font-semibold text-navy-900">{cat.label}</span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
       </section>
 
       {catalogSlot}

@@ -20,7 +20,7 @@ export default async function TestPaymentPage({
   if (!payment || payment.status !== "PENDING") notFound();
 
   return (
-    <main className="min-h-dvh flex items-center justify-center bg-slate-50 p-4">
+    <main className="obp-safe-top min-h-dvh flex items-center justify-center bg-slate-50 p-4">
       <div className="w-full max-w-sm space-y-4 rounded-2xl border border-slate-200 bg-white p-6 text-center">
         <p className="text-xs font-bold uppercase text-orange-600">Test modu</p>
         <h1 className="text-lg font-extrabold text-navy-900">Gerçek ödeme alınmaz</h1>

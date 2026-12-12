@@ -14,11 +14,17 @@
   --color-orange-50: #FFF8F0;
   --font-sans: var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   --font-heading: var(--font-jakarta), "Plus Jakarta Sans", "Inter", sans-serif;
+  /* Tek radius ölçeği: kontrol 12px · kart 16px · panel 24px */
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-panel: 1.5rem;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
+    /* iOS/Android dokunma flaşını kaldır; geri bildirimi :active verir. */
+    -webkit-tap-highlight-color: transparent;
   }
 
   body {
@@ -26,10 +32,28 @@
     color: #0F172A;
     font-family: var(--font-sans);
     -webkit-font-smoothing: antialiased;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    /* Üst güvenli alan başlık kabuklarında yönetilir; body'de bırakmak
+       standalone iOS'ta çentik altında açık renk şerit üretiyordu. */
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Mobil tarayıcı 300ms dokunma gecikmesini ve çift dokunma zoom'unu kapat. */
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  /* iOS, 16px altındaki alanlara odaklanınca sayfayı zoom'lar.
+     !important: Tailwind text-sm sınıfı element seçicisini ezmesin. */
+  @media (pointer: coarse) {
+    input:not([type="checkbox"]):not([type="radio"]),
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
   }
 
   h1, h2, h3, h4 {
@@ -132,12 +156,227 @@
   }
 }
 
-/* ---- Admin panel: tema, yoğunluk ve geçiş animasyonları ---- */
-@keyframes obpFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+/* ---- Ortak Sheet / Drawer (Radix Dialog + drag) ---- */
+.obp-sheet-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: rgba(6, 21, 41, 0.62);
+  -webkit-backdrop-filter: blur(2px);
+  backdrop-filter: blur(2px);
+  transition: opacity 0.24s cubic-bezier(0.165, 0.84, 0.44, 1);
 }
 
+.obp-sheet {
+  position: fixed;
+  z-index: 101;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background-color: #fff;
+  outline: none;
+  overscroll-behavior: contain;
+}
+
+/* Mobil alt panel */
+.obp-sheet[data-side="bottom"],
+.obp-sheet[data-side="responsive"] {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  max-height: 92dvh;
+  border-radius: 1.5rem 1.5rem 0 0;
+  transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+.obp-sheet[data-side="bottom"][data-entered="false"],
+.obp-sheet[data-side="responsive"][data-entered="false"] {
+  transform: translateY(100%);
+}
+
+.obp-sheet[data-side="bottom"][data-entered="true"],
+.obp-sheet[data-side="responsive"][data-entered="true"] {
+  transform: translateY(0);
+}
+
+/* Parmak hareketin sahibi: geçiş kapalı */
+.obp-sheet[data-swiping] {
+  transition: none !important;
+}
+
+/* Klavye açıkken alt köşeleri düzleştir, alt güvenli alanı sıfırla */
+.obp-sheet[data-keyboard="open"] {
+  border-radius: 0;
+}
+.obp-sheet[data-keyboard="open"] .obp-sheet-safe {
+  padding-bottom: 0 !important;
+}
+
+/* Sağ çekmece (admin navigasyonu) */
+.obp-sheet[data-side="right"] {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(20rem, 88vw);
+  border-radius: 1rem 0 0 1rem;
+  transition: transform 0.28s cubic-bezier(0.23, 1, 0.32, 1);
+}
+.obp-sheet[data-side="right"][data-entered="false"] {
+  transform: translateX(100%);
+}
+.obp-sheet[data-side="right"][data-entered="true"] {
+  transform: translateX(0);
+}
+
+/* 640px üzerinde responsive panel ortalanmış diyalog olur */
+@media (min-width: 640px) {
+  .obp-sheet[data-side="responsive"] {
+    left: 50%;
+    top: 50%;
+    right: auto;
+    bottom: auto;
+    width: calc(100% - 3rem);
+    max-width: var(--obp-sheet-max, 42rem);
+    max-height: min(88dvh, 46rem);
+    border-radius: 1rem;
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.97);
+    transition:
+      transform 0.2s cubic-bezier(0.165, 0.84, 0.44, 1),
+      opacity 0.2s cubic-bezier(0.165, 0.84, 0.44, 1);
+  }
+  .obp-sheet[data-side="responsive"][data-entered="true"] {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .obp-sheet[data-side="responsive"][data-entered="false"] {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(0.97);
+  }
+}
+
+.obp-sheet-handle {
+  display: flex;
+  min-height: 2.75rem;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  touch-action: none;
+  cursor: grab;
+  padding-top: 0.5rem;
+}
+.obp-sheet-handle:active {
+  cursor: grabbing;
+}
+.obp-sheet-handle > span {
+  display: block;
+  width: 2.5rem;
+  height: 0.3rem;
+  border-radius: 999px;
+  background-color: #cbd5e1;
+}
+
+@media (min-width: 640px) {
+  .obp-sheet[data-side="responsive"] .obp-sheet-handle {
+    display: none;
+  }
+}
+
+.obp-sheet-head {
+  display: flex;
+  flex-shrink: 0;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  border-bottom: 1px solid #e2e8f0;
+  padding: 0.75rem 1rem 0.75rem 1.25rem;
+}
+
+.obp-sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 1rem 1.25rem calc(1.25rem + env(safe-area-inset-bottom, 0px));
+}
+
+/* İçerik kendi padding'ini getiriyorsa (form, galeri, detay paneli) */
+.obp-sheet-body--flush {
+  padding: 0;
+}
+
+/* Koyu zeminli sheet'lerde başlık/kapat butonu kontrastı */
+.obp-sheet[data-tone="dark"] {
+  background-color: #061529;
+}
+.obp-sheet[data-tone="dark"] .obp-sheet-head {
+  border-color: rgba(255, 255, 255, 0.12);
+}
+.obp-sheet[data-tone="dark"] .obp-sheet-head h2 {
+  color: #fff;
+}
+.obp-sheet[data-tone="dark"] .obp-sheet-head p {
+  color: #cbd5e1;
+}
+.obp-sheet[data-tone="dark"] .obp-sheet-handle > span {
+  background-color: rgba(255, 255, 255, 0.35);
+}
+.obp-sheet[data-tone="dark"] .obp-sheet-head button {
+  color: #e2e8f0;
+}
+.obp-sheet[data-tone="dark"] .obp-sheet-head button:hover {
+  background-color: rgba(255, 255, 255, 0.12);
+  color: #fff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .obp-sheet,
+  .obp-sheet-overlay {
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---- Mobil alt sekme çubuğu ---- */
+.obp-tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 60;
+  border-top: 1px solid #e2e8f0;
+  background-color: rgba(255, 255, 255, 0.96);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Alt sekme çubuğu olan mağaza sayfalarında içerik çubuğun altında kalmasın. */
+@media (max-width: 1023px) {
+  body:has(.obp-tabbar) {
+    padding-bottom: calc(4.25rem + env(safe-area-inset-bottom, 0px));
+  }
+
+  /* Çevrimdışı rozeti sekme çubuğunun üstüne taşınır. */
+  body:has(.obp-tabbar) .obp-offline-badge {
+    bottom: calc(4.75rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+
+/* Standalone/PWA üst güvenli alanı: başlık kabukları kendi arka planıyla kaplar. */
+.obp-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Kurulu uygulamada kazara sayfa yenilemeyi (pull-to-refresh) engelle. */
+@media (display-mode: standalone) {
+  html,
+  body {
+    overscroll-behavior-y: none;
+  }
+}
+
+/* ---- Admin panel: tema, yoğunluk ve geçiş animasyonları ---- */
 @keyframes obpDrawerIn {
   from { opacity: 0; transform: translateX(24px); }
   to { opacity: 1; transform: translateX(0); }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -17,11 +17,11 @@ import {
   Search,
   Send,
   Users,
-  X,
 } from "lucide-react";
 import RfqComparePanel, {
   AdminInquiry,
 } from "@/components/admin/RfqComparePanel";
+import { Sheet } from "@/components/ui/Sheet";
 import { INQUIRY_STATUS_LABELS, formatTRY } from "@/types/domain";
 
 interface DashboardKpis {
@@ -375,65 +375,30 @@ function InquiryDetailDialog({
   onClose: () => void;
   onUpdated: () => void;
 }) {
-  const dialogRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", handleKeyDown);
-    dialogRef.current?.focus();
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [onClose]);
-
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-navy-950/60 backdrop-blur-xs p-0 sm:p-4"
-      onClick={onClose}
+    <Sheet
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+      title={inquiry.code}
+      description={`${inquiry.brand || "Marka Belirsiz"}${
+        inquiry.partCode ? ` • ${inquiry.partCode}` : ""
+      } • ${new Date(inquiry.createdAt).toLocaleString("tr-TR")}`}
+      closeLabel="Detay penceresini kapat"
+      className="[--obp-sheet-max:64rem]"
+      bodyClassName="obp-sheet-body--flush"
     >
-      <div
-        ref={dialogRef}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="inquiry-detail-title"
-        tabIndex={-1}
-        onClick={(event) => event.stopPropagation()}
-        className="w-full max-w-5xl max-h-[90dvh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white border border-slate-200 shadow-2xl outline-none"
-      >
-        <div className="sticky top-0 z-10 bg-navy-900 px-4 sm:px-6 py-3.5 text-white flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2
-                id="inquiry-detail-title"
-                className="text-base sm:text-lg font-bold font-mono"
-              >
-                {inquiry.code}
-              </h2>
-              <span
-                className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getStatusPillClass(
-                  inquiry.status
-                )}`}
-              >
-                {INQUIRY_STATUS_LABELS[inquiry.status] || inquiry.status}
-              </span>
-            </div>
-            <p className="text-xs text-slate-300 mt-1 truncate">
-              {inquiry.brand || "Marka Belirsiz"}{" "}
-              {inquiry.partCode ? `• ${inquiry.partCode}` : ""} •{" "}
-              {new Date(inquiry.createdAt).toLocaleString("tr-TR")}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Detay penceresini kapat"
-            className="shrink-0 p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer active:scale-[0.97]"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
         <div className="p-4 sm:p-6 space-y-5">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getStatusPillClass(
+                inquiry.status
+              )}`}
+            >
+              {INQUIRY_STATUS_LABELS[inquiry.status] || inquiry.status}
+            </span>
+          </div>
           <BroadcastSection
             key={inquiry.id}
             inquiry={inquiry}
@@ -441,8 +406,7 @@ function InquiryDetailDialog({
           />
           <RfqComparePanel inquiry={inquiry} onUpdated={onUpdated} />
         </div>
-      </div>
-    </div>
+    </Sheet>
   );
 }
 

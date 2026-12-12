@@ -8,6 +8,7 @@ import {
   ArrowRight,
   Award,
   CarFront,
+  Check,
   CheckCircle2,
   Cpu,
   CreditCard,
@@ -15,6 +16,7 @@ import {
   PackageCheck,
   ReceiptText,
   RefreshCw,
+  Share2,
   ShieldCheck,
   Truck,
   AlertCircle,
@@ -70,6 +72,28 @@ export default function TrackingDetailPage() {
   const [returnSubmitting, setReturnSubmitting] = useState(false);
   const [returnError, setReturnError] = useState<string | null>(null);
   const [returnDone, setReturnDone] = useState(false);
+  const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
+  async function handleShare() {
+    if (!rawCode) return;
+    const url = `${window.location.origin}/takip/${encodeURIComponent(rawCode)}`;
+    const title = "OtoBeyinPazari.com Sipariş Takibi";
+    const text = `${rawCode} takip kodu ile sipariş durumunu görüntüleyin.`;
+
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title, text, url });
+        return;
+      }
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(url);
+        setShareFeedback("Bağlantı kopyalandı");
+        window.setTimeout(() => setShareFeedback(null), 2000);
+      }
+    } catch {
+      // Kullanıcı paylaşımı iptal etti veya pano izni verilmedi.
+    }
+  }
 
   async function handleReturnRequest() {
     if (!data) return;
@@ -141,7 +165,7 @@ export default function TrackingDetailPage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-dvh flex flex-col bg-slate-50">
       <Header />
 
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 space-y-6">
@@ -156,17 +180,38 @@ export default function TrackingDetailPage() {
           </Link>
 
           {rawCode && (
-            <button
-              type="button"
-              onClick={() => fetchTracking(rawCode)}
-              disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
-            >
-              <RefreshCw
-                className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
-              />
-              <span>Durumu Yenile</span>
-            </button>
+            <div className="flex items-center gap-2">
+              <span
+                aria-live="polite"
+                className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700"
+              >
+                {shareFeedback && (
+                  <>
+                    <Check className="w-3.5 h-3.5" />
+                    {shareFeedback}
+                  </>
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex min-h-[44px] items-center gap-1.5 px-3 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+              >
+                <Share2 className="w-3.5 h-3.5" />
+                <span>Paylaş</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => fetchTracking(rawCode)}
+                disabled={loading}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
+              >
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`}
+                />
+                <span>Durumu Yenile</span>
+              </button>
+            </div>
           )}
         </div>
 

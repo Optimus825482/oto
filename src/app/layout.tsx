@@ -26,6 +26,7 @@ export const viewport: Viewport = {
   initialScale: 1,
   viewportFit: "cover",
   themeColor: "#0A2240",
+  interactiveWidget: "resizes-content",
 };
 
 const getSeoSettingsCached = cache(getSeoSettings);
@@ -129,7 +130,7 @@ export default async function RootLayout({
       </head>
       <body
         suppressHydrationWarning
-        className="min-h-screen bg-slate-50 text-slate-900 antialiased"
+        className="min-h-dvh bg-slate-50 text-slate-900 antialiased"
       >
         {hasGa && (
           <>

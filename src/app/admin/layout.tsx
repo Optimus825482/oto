@@ -3,8 +3,11 @@ import React from "react";
 import AdminShell from "@/components/admin/AdminShell";
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
   themeColor: "#061529",
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export const metadata: Metadata = {

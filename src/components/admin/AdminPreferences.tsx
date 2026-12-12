@@ -95,7 +95,7 @@ export function AdminPreferences() {
               <button
                 type="button"
                 aria-label="Görünüm ve hızlı işlemler"
-                className="rounded-lg p-2 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
               >
                 <SlidersHorizontal className="h-4 w-4" />
               </button>
@@ -116,7 +116,7 @@ export function AdminPreferences() {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[115] bg-navy-950/60 backdrop-blur-xs data-[state=open]:animate-[obpFadeIn_150ms_ease-out]" />
         <Dialog.Content
-          className="admin-shell fixed inset-y-0 right-0 z-[120] flex w-[min(22rem,92vw)] flex-col border-l border-slate-200 bg-white shadow-2xl data-[state=open]:animate-[obpDrawerIn_220ms_cubic-bezier(0.23,1,0.32,1)]"
+          className="admin-shell obp-safe-top fixed inset-y-0 right-0 z-[120] flex w-[min(22rem,92vw)] flex-col border-l border-slate-200 bg-white shadow-2xl data-[state=open]:animate-[obpDrawerIn_220ms_cubic-bezier(0.23,1,0.32,1)]"
         >
           <div className="flex items-center justify-between border-b border-slate-200 bg-navy-950 px-5 py-4 text-white">
             <div>
@@ -129,7 +129,7 @@ export function AdminPreferences() {
             </div>
             <Dialog.Close
               aria-label="Paneli kapat"
-              className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
             >
               <X className="h-4 w-4" />
             </Dialog.Close>

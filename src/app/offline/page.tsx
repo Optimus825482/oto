@@ -5,7 +5,7 @@ import { WifiOff, RefreshCw, Home } from "lucide-react";
 
 export default function OfflinePage() {
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center bg-slate-50 px-4 py-12 text-center">
+    <main className="obp-safe-top flex min-h-dvh flex-col items-center justify-center bg-slate-50 px-4 py-12 text-center">
       <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-8 shadow-sm">
         <img
           src="/assets/logo-main.jpg"

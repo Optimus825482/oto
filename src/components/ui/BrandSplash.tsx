@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 
 export function BrandSplash() {
@@ -8,10 +8,18 @@ export function BrandSplash() {
   const [visible, setVisible] = useState(false);
   const [fadingOut, setFadingOut] = useState(false);
   const [mode, setMode] = useState<"site" | "admin">("site");
+  // StrictMode ikinci effect çalıştırmasında görünürlüğü koruyup
+  // zamanlayıcıları yeniden kurmak için.
+  const visibleRef = useRef(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
     if (!pathname) return;
+
+    // Kurulu (standalone) uygulamada OS splash ekranı zaten var; tekrar gösterme.
+    if (window.matchMedia("(display-mode: standalone)").matches) {
+      return;
+    }
 
     // Skip splash on standalone preview/loading/certificate/print routes
     if (
@@ -30,27 +38,45 @@ export function BrandSplash() {
     }
 
     const storageKey = isAdminRoute ? "obp_splash_admin_seen" : "obp_splash_site_seen";
+    let alreadySeen = false;
     try {
-      if (window.sessionStorage.getItem(storageKey) === "1") {
-        return;
-      }
-      window.sessionStorage.setItem(storageKey, "1");
+      alreadySeen = window.sessionStorage.getItem(storageKey) === "1";
     } catch {
       // ignore storage errors in private mode
     }
 
+    // Daha önce gösterildiyse atla. StrictMode'da ikinci effect çalıştırması
+    // görünürlüğü korur; aksi halde temizlenen zamanlayıcılar splash'i kilitler.
+    if (alreadySeen && !visibleRef.current) {
+      return;
+    }
+
+    // Anahtar yalnız splash gerçekten gösterilecekse yazılır.
+    if (!alreadySeen) {
+      try {
+        window.sessionStorage.setItem(storageKey, "1");
+      } catch {
+        // ignore storage errors in private mode
+      }
+    }
+
+    visibleRef.current = true;
     setMode(isAdminRoute ? "admin" : "site");
     setFadingOut(false);
     setVisible(true);
 
-    // Toplam süre: 0.6 saniye (0.35s görünür + 0.25s yumuşak fade-out)
+    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+    // Toplam süre: 0.32 saniye (0.18s görünür + 0.14s yumuşak fade-out)
+    // Hareket azaltma tercihinde toplam 10ms.
     const fadeTimer = window.setTimeout(() => {
       setFadingOut(true);
-    }, 350);
+    }, reducedMotion ? 5 : 180);
 
     const hideTimer = window.setTimeout(() => {
+      visibleRef.current = false;
       setVisible(false);
-    }, 600);
+    }, reducedMotion ? 10 : 320);
 
     return () => {
       window.clearTimeout(fadeTimer);
@@ -64,22 +90,14 @@ export function BrandSplash() {
 
   function skipSplash() {
     setFadingOut(true);
-    window.setTimeout(() => setVisible(false), 300);
+    window.setTimeout(() => setVisible(false), 140);
   }
 
   return (
     <div
-      role="button"
-      tabIndex={0}
-      aria-label="Açılış ekranını geç"
+      aria-hidden="true"
       onClick={skipSplash}
-      onKeyDown={(e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          skipSplash();
-        }
-      }}
-      className={`no-print fixed inset-0 z-[150] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-[#0E315C] px-6 text-white transition-opacity duration-300 ${
+      className={`no-print fixed inset-0 z-[150] flex cursor-pointer flex-col items-center justify-center overflow-hidden bg-gradient-to-br from-navy-950 via-navy-900 to-[#0E315C] px-6 text-white transition-opacity duration-[140ms] ${
         fadingOut ? "opacity-0 pointer-events-none" : "opacity-100"
       }`}
     >

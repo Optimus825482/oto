@@ -9,9 +9,9 @@ import {
   Loader2,
   RefreshCw,
   Wallet,
-  X,
 } from "lucide-react";
 import { formatTRY } from "@/types/domain";
+import { Sheet } from "@/components/ui/Sheet";
 
 type LedgerType = "CREDIT_EARNED" | "PAYOUT_PAID" | "DEDUCTION_DEFECT";
 type LedgerStatus = "PENDING" | "SETTLED";
@@ -70,7 +70,7 @@ interface AccountingData {
 type Feedback = { type: "success" | "error"; text: string };
 
 const INPUT =
-  "w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500";
+  "w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500";
 
 const LEDGER_TYPE_LABELS: Record<LedgerType, string> = {
   CREDIT_EARNED: "Hakediş",
@@ -149,15 +149,7 @@ export default function AccountingPage() {
   useEffect(() => {
     if (!payoutSupplier) return;
     amountInputRef.current?.focus();
-    function onKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape" && !payoutSubmitting) {
-        setPayoutSupplier(null);
-        setPayoutError(null);
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [payoutSupplier, payoutSubmitting]);
+  }, [payoutSupplier]);
 
   const suppliers = data?.suppliers ?? [];
   const ledger = data?.ledger ?? [];
@@ -981,38 +973,20 @@ export default function AccountingPage() {
       )}
 
       {/* Hakediş ödeme modalı */}
-      {payoutSupplier && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="payout-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-3 backdrop-blur-xs"
-          onClick={closePayout}
+      <Sheet
+        open={Boolean(payoutSupplier)}
+        onOpenChange={(open) => {
+          if (!open) closePayout();
+        }}
+        title="Hakediş Öde"
+        description={payoutSupplier?.companyName}
+        side="responsive"
+        className="[--obp-sheet-max:42rem]"
+        bodyClassName="obp-sheet-body--flush"
+        preventClose={payoutSubmitting}
+        disableDrag={payoutSubmitting}
         >
-          <div
-            className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 bg-navy-900 px-5 py-4 text-white">
-              <div>
-                <h2 id="payout-modal-title" className="text-base font-extrabold">
-                  Hakediş Öde
-                </h2>
-                <p className="text-[11px] text-white/70 mt-0.5">
-                  {payoutSupplier.companyName}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={closePayout}
-                disabled={payoutSubmitting}
-                aria-label="Pencereyi kapat"
-                className="rounded-lg p-1.5 hover:bg-white/10 cursor-pointer disabled:opacity-50"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
+        {payoutSupplier && (
             <form onSubmit={handlePayoutSubmit} className="p-5 space-y-4">
               <div className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
@@ -1087,9 +1061,8 @@ export default function AccountingPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
       )}
+      </Sheet>
     </div>
   );
 }

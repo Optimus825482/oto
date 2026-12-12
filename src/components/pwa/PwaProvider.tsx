@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useState } from "react";
 import { WifiOff } from "lucide-react";
+import { PwaUpdateNotice } from "@/components/pwa/PwaUpdateNotice";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
@@ -159,18 +160,6 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
   ): Promise<"accepted" | "dismissed" | "ios" | "unavailable"> => {
     const promptEvent = deferredPrompt || window.__obpDeferredPrompt;
 
-    // Request notification permission alongside install flow
-    if (
-      typeof window !== "undefined" &&
-      "Notification" in window &&
-      window.Notification.permission === "default"
-    ) {
-      // Trigger permission right away if no native install prompt, or right after prompt resolves
-      if (!promptEvent) {
-        await requestNotificationPermission(appTitle);
-      }
-    }
-
     if (promptEvent) {
       await promptEvent.prompt();
       const choice = await promptEvent.userChoice;
@@ -204,10 +193,11 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
       }}
     >
       {children}
+      <PwaUpdateNotice />
       {!isOnline && (
         <div
           role="status"
-          className="no-print fixed bottom-4 left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-navy-950 px-4 py-2 text-xs font-semibold text-white shadow-lg ring-1 ring-orange-500/40"
+          className="obp-offline-badge no-print fixed bottom-[calc(1rem_+_env(safe-area-inset-bottom))] left-1/2 z-50 flex -translate-x-1/2 items-center gap-2 rounded-full bg-navy-950 px-4 py-2 text-xs font-semibold text-white shadow-lg ring-1 ring-orange-500/40"
         >
           <WifiOff className="h-3.5 w-3.5 text-orange-400" />
           <span>Çevrimdışı mod — Önbellekteki veriler gösteriliyor</span>

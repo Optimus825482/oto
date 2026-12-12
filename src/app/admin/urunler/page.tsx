@@ -21,7 +21,6 @@ import {
   Star,
   Store,
   Trash2,
-  X,
 } from "lucide-react";
 import { toast } from "sonner";
 import { PART_CATEGORIES, formatTRY } from "@/types/domain";
@@ -29,6 +28,7 @@ import { compressImageToDataUrl } from "@/lib/image-client";
 import AdminDataTable, {
   type AdminTableColumn,
 } from "@/components/admin/AdminDataTable";
+import { Sheet } from "@/components/ui/Sheet";
 import { setProductFlag } from "./actions";
 
 interface ProductRow {
@@ -88,6 +88,9 @@ const EMPTY_FORM: ProductFormState = {
 
 const INPUT =
   "w-full px-3 py-2 rounded-xl border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500";
+
+// Sheet gövdesinde iOS otomatik yakınlaştırmasını önler.
+const MODAL_INPUT = INPUT.replace("text-sm", "text-base sm:text-sm");
 
 function categoryLabel(code: string): string {
   return PART_CATEGORIES.find((c) => c.code === code)?.label ?? code;
@@ -836,40 +839,19 @@ export default function AdminProductsPage() {
       )}
 
       {/* Add / Edit modal */}
-      {modalOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="product-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-3 backdrop-blur-xs"
-          onClick={() => !saving && setModalOpen(false)}
-        >
-          <div
-            className="flex max-h-[92vh] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between gap-3 bg-navy-900 px-5 py-4 text-white">
-              <h2
-                id="product-modal-title"
-                className="text-base font-extrabold"
-              >
-                {editing ? "Ürünü Düzenle" : "Yeni Ürün Ekle"}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                disabled={saving}
-                aria-label="Kapat"
-                className="rounded-lg p-1.5 hover:bg-white/10 cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form
-              onSubmit={handleSave}
-              className="overflow-y-auto p-5 space-y-4"
+      <Sheet
+        open={modalOpen}
+        onOpenChange={(open) => {
+          if (!open && !saving) setModalOpen(false);
+        }}
+        title={editing ? "Ürünü Düzenle" : "Yeni Ürün Ekle"}
+        side="responsive"
+        className="[--obp-sheet-max:42rem]"
+        bodyClassName="obp-sheet-body--flush"
+        preventClose={saving}
+        disableDrag={saving}
             >
+        <form onSubmit={handleSave} className="p-5 space-y-4">
               {/* Images */}
               <div>
                 <div className="flex items-center justify-between">
@@ -995,7 +977,7 @@ export default function AdminProductsPage() {
                       setForm((f) => ({ ...f, name: e.target.value }))
                     }
                     placeholder="Örn: EDC16CP31 Motor Beyni — Test Onaylı"
-                    className={INPUT}
+                className={MODAL_INPUT}
                   />
                 </div>
 
@@ -1014,7 +996,7 @@ export default function AdminProductsPage() {
                       setForm((f) => ({ ...f, oemCode: e.target.value }))
                     }
                     placeholder="Örn: A646 150 00 00"
-                    className={`${INPUT} font-mono`}
+                className={`${MODAL_INPUT} font-mono`}
                   />
                 </div>
 
@@ -1031,7 +1013,7 @@ export default function AdminProductsPage() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, category: e.target.value }))
                     }
-                    className={INPUT}
+                className={MODAL_INPUT}
                   >
                     {PART_CATEGORIES.map((category) => (
                       <option key={category.code} value={category.code}>
@@ -1057,7 +1039,7 @@ export default function AdminProductsPage() {
                       setForm((f) => ({ ...f, brand: e.target.value }))
                     }
                     placeholder="Örn: Mercedes-Benz"
-                    className={INPUT}
+                className={MODAL_INPUT}
                   />
                 </div>
 
@@ -1076,7 +1058,7 @@ export default function AdminProductsPage() {
                       setForm((f) => ({ ...f, model: e.target.value }))
                     }
                     placeholder="Örn: Vito / Sprinter 2.2 CDI"
-                    className={INPUT}
+                className={MODAL_INPUT}
                   />
                 </div>
 
@@ -1097,7 +1079,7 @@ export default function AdminProductsPage() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, price: e.target.value }))
                     }
-                    className={`${INPUT} tabular-nums`}
+                className={`${MODAL_INPUT} tabular-nums`}
                   />
                 </div>
 
@@ -1117,7 +1099,7 @@ export default function AdminProductsPage() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, comparePrice: e.target.value }))
                     }
-                    className={`${INPUT} tabular-nums`}
+                className={`${MODAL_INPUT} tabular-nums`}
                   />
                 </div>
 
@@ -1137,7 +1119,7 @@ export default function AdminProductsPage() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, stockQty: e.target.value }))
                     }
-                    className={`${INPUT} tabular-nums`}
+                className={`${MODAL_INPUT} tabular-nums`}
                   />
                 </div>
 
@@ -1155,7 +1137,7 @@ export default function AdminProductsPage() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, condition: e.target.value }))
                     }
-                    className={INPUT}
+                className={MODAL_INPUT}
                   />
                 </div>
 
@@ -1174,7 +1156,7 @@ export default function AdminProductsPage() {
                       setForm((f) => ({ ...f, description: e.target.value }))
                     }
                     placeholder="Ürünün durumu, test süreci ve uyumluluğu hakkında kısa açıklama"
-                    className={INPUT}
+                className={MODAL_INPUT}
                   />
                 </div>
 
@@ -1254,40 +1236,32 @@ export default function AdminProductsPage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Sheet>
 
       {/* Delete confirmation */}
-      {deleteTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="delete-product-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 p-4 backdrop-blur-xs"
-          onClick={() => !deleting && setDeleteTarget(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
+      <Sheet
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
+        }}
+        title="Ürünü sil"
+        description="Bu işlem geri alınamaz."
+        side="responsive"
+        className="[--obp-sheet-max:28rem]"
+        bodyClassName="obp-sheet-body--flush"
+        preventClose={deleting}
+        disableDrag={deleting}
           >
+        {deleteTarget && (
+          <div className="p-5">
             <div className="flex items-start gap-3">
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-50">
                 <AlertTriangle className="h-5 w-5 text-rose-600" />
               </span>
-              <div>
-                <h2
-                  id="delete-product-title"
-                  className="text-base font-extrabold text-navy-900"
-                >
-                  Ürünü sil
-                </h2>
                 <p className="mt-1 text-sm text-slate-600">
-                  <strong>{deleteTarget.name}</strong> kalıcı olarak
-                  silinecek. Bu işlem geri alınamaz.
+                <strong>{deleteTarget.name}</strong> kalıcı olarak silinecek.
                 </p>
               </div>
-            </div>
             <div className="mt-5 flex items-center justify-end gap-2.5">
               <button
                 type="button"
@@ -1312,8 +1286,8 @@ export default function AdminProductsPage() {
               </button>
             </div>
           </div>
-        </div>
       )}
+      </Sheet>
     </div>
   );
 }

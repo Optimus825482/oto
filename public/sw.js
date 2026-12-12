@@ -1,4 +1,4 @@
-const CACHE_NAME = "obp-pwa-v2";
+const CACHE_NAME = "obp-pwa-v3";
 const IS_LOCALHOST =
   self.location.hostname === "localhost" ||
   self.location.hostname === "127.0.0.1";
@@ -118,6 +118,13 @@ self.addEventListener("fetch", (event) => {
         return cached || networkFetch;
       })
     );
+  }
+});
+
+// Güncelleme bildiriminden gelen manuel aktivasyon isteği
+self.addEventListener("message", (event) => {
+  if (event.data === "SKIP_WAITING") {
+    self.skipWaiting();
   }
 });
 

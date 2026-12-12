@@ -12,7 +12,6 @@ import {
   Database,
   Download,
   Factory,
-  FileSpreadsheet,
   FilterX,
   ImageIcon,
   Pencil,
@@ -29,6 +28,7 @@ import { PART_CATEGORIES, formatTRY } from "@/types/domain";
 import AdminDataTable, {
   type AdminTableColumn,
 } from "@/components/admin/AdminDataTable";
+import { Sheet } from "@/components/ui/Sheet";
 import { compressImageToDataUrl } from "@/lib/image-client";
 
 interface CatalogPartRow {
@@ -1425,40 +1425,25 @@ export default function AdminArchivePage() {
       </div>
 
       {/* Add / Edit Modal */}
-      {partModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-          onClick={() => {
-            if (!savingPart) setPartModalOpen(false);
+      <Sheet
+        open={partModalOpen}
+        onOpenChange={(open) => {
+          if (!open && !savingPart) setPartModalOpen(false);
           }}
-        >
-          <div
-            className="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 bg-navy-950 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <Database className="w-5 h-5 text-orange-400" />
-                <h2 className="text-base font-bold">
-                  {editingPart
+        title={
+          editingPart
                     ? `OEM Parça Düzenle (${editingPart.oemCode})`
-                    : "Yeni OEM / Beyin Parçası Ekle"}
-                </h2>
-              </div>
-              <button
-                type="button"
-                disabled={savingPart}
-                onClick={() => setPartModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
-                aria-label="Kapat"
+            : "Yeni OEM / Beyin Parçası Ekle"
+        }
+        side="responsive"
+        className="[--obp-sheet-max:42rem]"
+        bodyClassName="obp-sheet-body--flush"
+        preventClose={savingPart}
+        disableDrag={savingPart}
               >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
             <form
               onSubmit={handleSavePart}
-              className="p-5 space-y-4 overflow-y-auto"
+          className="p-5 space-y-4"
             >
               {modalError && (
                 <div className="rounded-xl px-4 py-3 text-xs sm:text-sm font-medium bg-rose-50 text-rose-900 border border-rose-200 flex items-start gap-2">
@@ -1480,7 +1465,7 @@ export default function AdminArchivePage() {
                       setPartForm((f) => ({ ...f, oemCode: e.target.value }))
                     }
                     placeholder="Örn: 0281014236"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1493,7 +1478,7 @@ export default function AdminArchivePage() {
                     onChange={(e) =>
                       setPartForm((f) => ({ ...f, category: e.target.value }))
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   >
                     {PART_CATEGORIES.map((cat) => (
                       <option key={cat.code} value={cat.code}>
@@ -1514,7 +1499,7 @@ export default function AdminArchivePage() {
                       setPartForm((f) => ({ ...f, hwCode: e.target.value }))
                     }
                     placeholder="Örn: EDC16C34"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1529,7 +1514,7 @@ export default function AdminArchivePage() {
                       setPartForm((f) => ({ ...f, swCode: e.target.value }))
                     }
                     placeholder="Örn: 1037386166"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1545,7 +1530,7 @@ export default function AdminArchivePage() {
                       setPartForm((f) => ({ ...f, brand: e.target.value }))
                     }
                     placeholder="Örn: Peugeot"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1561,7 +1546,7 @@ export default function AdminArchivePage() {
                       setPartForm((f) => ({ ...f, model: e.target.value }))
                     }
                     placeholder="Örn: 308 1.6 HDi"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1576,7 +1561,7 @@ export default function AdminArchivePage() {
                       setPartForm((f) => ({ ...f, yearRange: e.target.value }))
                     }
                     placeholder="Örn: 2007-2013"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1594,7 +1579,7 @@ export default function AdminArchivePage() {
                       }))
                     }
                     placeholder="Örn: 9HZ / K9K"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1613,7 +1598,7 @@ export default function AdminArchivePage() {
                       }))
                     }
                     placeholder="Örn: Bosch, Continental, Valeo"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1633,7 +1618,7 @@ export default function AdminArchivePage() {
                       }))
                     }
                     placeholder="Örn: 12500"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1651,7 +1636,7 @@ export default function AdminArchivePage() {
                       }))
                     }
                     placeholder="Örn: 9664843780, 0281013872, EDC16C34"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+                className="w-full px-3 py-2 rounded-xl border border-slate-200 text-base sm:text-sm font-mono focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
                   />
                 </div>
 
@@ -1773,43 +1758,24 @@ export default function AdminArchivePage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Sheet>
 
       {/* Bulk CSV / JSON Import Modal */}
-      {importModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-          onClick={() => {
-            if (!bulkImporting) setImportModalOpen(false);
+      <Sheet
+        open={importModalOpen}
+        onOpenChange={(open) => {
+          if (!open && !bulkImporting) setImportModalOpen(false);
           }}
+        title="Toplu CSV / JSON İçe Aktar"
+        side="responsive"
+        className="[--obp-sheet-max:42rem]"
+        bodyClassName="obp-sheet-body--flush"
+        preventClose={bulkImporting}
+        disableDrag={bulkImporting}
         >
-          <div
-            className="w-full max-w-2xl bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden max-h-[92vh] flex flex-col"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="px-5 py-4 bg-navy-950 text-white flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <FileSpreadsheet className="w-5 h-5 text-orange-400" />
-                <h2 className="text-base font-bold">
-                  Toplu CSV / JSON İçe Aktar
-                </h2>
-              </div>
-              <button
-                type="button"
-                disabled={bulkImporting}
-                onClick={() => setImportModalOpen(false)}
-                className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 cursor-pointer"
-                aria-label="Kapat"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
             <form
               onSubmit={handleBulkImport}
-              className="p-5 space-y-4 overflow-y-auto"
+          className="p-5 space-y-4"
             >
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <p className="text-xs text-slate-600">
@@ -1907,31 +1873,28 @@ export default function AdminArchivePage() {
                 </button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Sheet>
 
       {/* Delete Confirmation Modal */}
-      {deleteTarget && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-xs"
-          onClick={() => {
-            if (!deleting) setDeleteTarget(null);
+      <Sheet
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setDeleteTarget(null);
           }}
+        title="Parça Kaydını Sil"
+        side="responsive"
+        className="[--obp-sheet-max:28rem]"
+        bodyClassName="obp-sheet-body--flush"
+        preventClose={deleting}
+        disableDrag={deleting}
         >
-          <div
-            className="w-full max-w-md bg-white rounded-2xl border border-slate-200 shadow-2xl p-5 space-y-4"
-            onClick={(e) => e.stopPropagation()}
-          >
+        {deleteTarget && (
+          <div className="p-5">
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-xl bg-rose-100 flex items-center justify-center shrink-0">
                 <AlertTriangle className="w-5 h-5 text-rose-600" />
               </div>
-              <div>
-                <h3 className="text-base font-bold text-navy-900">
-                  Parça Kaydını Sil
-                </h3>
-                <p className="text-xs sm:text-sm text-slate-600 mt-1">
+              <p className="text-xs sm:text-sm text-slate-600">
                   <span className="font-mono font-bold text-navy-900">
                     {deleteTarget.oemCode}
                   </span>{" "}
@@ -1939,9 +1902,8 @@ export default function AdminArchivePage() {
                   olarak silmek istediğinize emin misiniz?
                 </p>
               </div>
-            </div>
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-100">
+            <div className="mt-4 flex items-center justify-end gap-2 border-t border-slate-100 pt-2">
               <button
                 type="button"
                 disabled={deleting}
@@ -1961,8 +1923,8 @@ export default function AdminArchivePage() {
               </button>
             </div>
           </div>
-        </div>
       )}
+      </Sheet>
     </div>
   );
 }

@@ -5,10 +5,11 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
+import { Sheet, SheetClose } from "@/components/ui/Sheet";
 import { AdminCommandPalette } from "@/components/admin/AdminCommandPalette";
 import { AdminPreferences } from "@/components/admin/AdminPreferences";
 import { Toaster } from "sonner";
-import { motion } from "motion/react";
+import { motion, useReducedMotion } from "motion/react";
 import {
   Activity,
   BarChart3,
@@ -23,6 +24,7 @@ import {
   LayoutDashboard,
   LayoutTemplate,
   LogOut,
+  Menu,
   PackageCheck,
   ReceiptText,
   Search,
@@ -161,7 +163,9 @@ export default function AdminShell({
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [menuLeft, setMenuLeft] = useState(0);
+  const reducedMotion = useReducedMotion();
   const navRef = useRef<HTMLElement | null>(null);
   const closeTimer = useRef<number | undefined>(undefined);
 
@@ -198,6 +202,7 @@ export default function AdminShell({
   // Rota değişince menü kapanır.
   useEffect(() => {
     setOpenGroup(null);
+    setMobileNavOpen(false);
   }, [pathname]);
 
   // Dışarı tıklama / Escape ile menüyü kapat.
@@ -221,6 +226,7 @@ export default function AdminShell({
 
   async function handleLogout() {
     setLoggingOut(true);
+    setMobileNavOpen(false);
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
@@ -257,10 +263,19 @@ export default function AdminShell({
   }
 
   return (
-    <div className="admin-shell min-h-screen bg-slate-50 flex flex-col">
-      <header className="sticky top-0 z-40 border-b border-white/10 bg-gradient-to-b from-navy-950 to-navy-900 text-white shadow-lg shadow-navy-950/20">
+    <div className="admin-shell min-h-dvh bg-slate-50 flex flex-col">
+      <header className="obp-safe-top sticky top-0 z-40 border-b border-white/10 bg-gradient-to-b from-navy-950 to-navy-900 text-white shadow-lg shadow-navy-950/20">
         {/* Üst satır: marka + kullanıcı */}
         <div className="mx-auto flex h-14 max-w-[1440px] items-center justify-between gap-3 px-4 sm:px-6">
+          <button
+            type="button"
+            onClick={() => setMobileNavOpen(true)}
+            aria-label="Admin menüsünü aç"
+            aria-expanded={mobileNavOpen}
+            className="-ml-2 inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 lg:hidden"
+          >
+            <Menu className="h-5 w-5" />
+          </button>
           <Link
             href="/admin"
             className="flex min-w-0 items-center gap-2.5"
@@ -316,7 +331,7 @@ export default function AdminShell({
               href="/"
               target="_blank"
               aria-label="Siteyi yeni sekmede aç"
-              className="rounded-lg p-2 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+              className="hidden h-11 w-11 items-center justify-center rounded-lg text-slate-300 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:inline-flex"
             >
               <ExternalLink className="h-4 w-4" />
             </Link>
@@ -324,7 +339,7 @@ export default function AdminShell({
               type="button"
               onClick={handleLogout}
               disabled={loggingOut}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-white/10 px-2.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-rose-600/90 hover:text-white disabled:opacity-50"
+              className="inline-flex h-11 w-11 items-center justify-center gap-1.5 rounded-lg bg-white/10 px-2.5 text-xs font-semibold text-slate-200 transition-colors hover:bg-rose-600/90 hover:text-white disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 sm:w-auto sm:px-3"
             >
               <LogOut className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">
@@ -338,7 +353,7 @@ export default function AdminShell({
         <nav
           ref={navRef}
           aria-label="Admin modülleri"
-          className="relative mx-auto flex max-w-[1440px] flex-wrap items-center gap-1 border-t border-white/5 px-4 py-1.5 sm:px-6"
+          className="relative mx-auto hidden max-w-[1440px] flex-wrap items-center gap-1 border-t border-white/5 px-4 py-1.5 sm:px-6 lg:flex"
         >
           {NAV_GROUPS.map((group) => {
             const active = isGroupActive(group.items);
@@ -456,12 +471,83 @@ export default function AdminShell({
         </nav>
       </header>
 
+      <Sheet
+        open={mobileNavOpen}
+        onOpenChange={setMobileNavOpen}
+        side="right"
+        title="Admin Menüsü"
+        description={
+          user
+            ? `${user.fullName || user.email} · ${ROLE_LABELS[user.role] || user.role}`
+            : undefined
+        }
+      >
+        <div className="flex flex-col gap-5">
+          <nav aria-label="Admin modülleri" className="flex flex-col gap-4">
+            {NAV_GROUPS.map((group) => (
+              <div key={group.label}>
+                <p className="px-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                  {group.label}
+                </p>
+                <div className="flex flex-col gap-0.5">
+                  {group.items.map((item) => {
+                    const Icon = item.icon;
+                    const active = isActiveLink(item.href, item.exact);
+                    return (
+                      <SheetClose asChild key={item.href}>
+                        <Link
+                          href={item.href}
+                          aria-current={active ? "page" : undefined}
+                          className={`flex min-h-[44px] items-center gap-2.5 rounded-lg px-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 ${
+                            active
+                              ? "bg-orange-50 text-orange-800"
+                              : "text-slate-700 hover:bg-slate-100"
+                          }`}
+                        >
+                          <Icon
+                            className={`h-4 w-4 shrink-0 ${
+                              active ? "text-orange-600" : "text-slate-400"
+                            }`}
+                          />
+                          <span className="truncate">{item.label}</span>
+                        </Link>
+                      </SheetClose>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+
+          <div className="flex flex-col gap-2 border-t border-slate-200 pt-4">
+            <PwaInstallButton
+              variant="dark"
+              label="Uygulamayı Kur"
+              appTitle="OtoBeyin Admin & Test Merkezi"
+            />
+            <button
+              type="button"
+              onClick={handleLogout}
+              disabled={loggingOut}
+              className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-50"
+            >
+              <LogOut className="h-4 w-4" />
+              {loggingOut ? "Çıkılıyor..." : "Çıkış"}
+            </button>
+          </div>
+        </div>
+      </Sheet>
+
       <main className="flex-1">
         <motion.div
           key={pathname}
-          initial={{ opacity: 0, y: 6 }}
+          initial={reducedMotion ? false : { opacity: 0, y: 6 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.22, ease: [0.23, 1, 0.32, 1] }}
+          transition={
+            reducedMotion
+              ? { duration: 0 }
+              : { duration: 0.22, ease: [0.23, 1, 0.32, 1] }
+          }
           className="mx-auto max-w-[1440px] p-4 sm:p-6 lg:p-8"
         >
           {children}

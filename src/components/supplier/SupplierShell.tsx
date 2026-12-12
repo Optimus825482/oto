@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
+import { Sheet, SheetClose } from "@/components/ui/Sheet";
 import {
   ExternalLink,
   Inbox,
@@ -15,7 +16,6 @@ import {
   PackageCheck,
   UserCircle2,
   Wallet,
-  X,
 } from "lucide-react";
 
 interface SessionUser {
@@ -105,7 +105,7 @@ export default function SupplierShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col lg:flex-row">
+    <div className="min-h-dvh bg-slate-50 flex flex-col lg:flex-row">
       {/* Masaüstü Sol Sidebar */}
       <aside className="no-print hidden lg:flex lg:flex-col lg:w-72 lg:fixed lg:inset-y-0 bg-navy-900 text-white border-r border-navy-800">
         <div className="p-5 border-b border-white/10 space-y-4">
@@ -186,7 +186,7 @@ export default function SupplierShell({ children }: { children: ReactNode }) {
       </aside>
 
       {/* Mobil Üst Gezinme Çubuğu */}
-      <header className="no-print lg:hidden sticky top-0 z-30 bg-navy-900 text-white border-b border-navy-800">
+      <header className="no-print obp-safe-top lg:hidden sticky top-0 z-30 bg-navy-900 text-white border-b border-navy-800">
         <div className="px-4 h-16 flex items-center justify-between gap-3">
           <Link href="/tedarikci" className="flex items-center gap-2.5 min-w-0">
             <img
@@ -203,15 +203,12 @@ export default function SupplierShell({ children }: { children: ReactNode }) {
 
           <button
             type="button"
-            onClick={() => setMobileMenuOpen((prev) => !prev)}
-            aria-label="Menüyü aç/kapat"
-            className="p-2 rounded-lg bg-white/10 hover:bg-white/15 text-white transition-colors"
+            onClick={() => setMobileMenuOpen(true)}
+            aria-label="Hesap menüsünü aç"
+            aria-expanded={mobileMenuOpen}
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/10 text-white transition-colors hover:bg-white/15 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
           >
-            {mobileMenuOpen ? (
-              <X className="w-5 h-5" />
-            ) : (
-              <Menu className="w-5 h-5" />
-            )}
+            <Menu className="h-5 w-5" />
           </button>
         </div>
 
@@ -236,40 +233,58 @@ export default function SupplierShell({ children }: { children: ReactNode }) {
             );
           })}
         </div>
+      </header>
 
-        {/* Mobil Açılır Hesap Menüsü */}
-        {mobileMenuOpen && (
-          <div className="border-t border-white/10 bg-navy-950 px-4 py-3 space-y-3">
-            <div className="flex items-center gap-2.5">
-              <UserCircle2 className="w-7 h-7 text-orange-400 shrink-0" />
-              <div className="min-w-0">
-                <p className="text-sm font-semibold text-white truncate">
-                  {user?.fullName || "Onaylı Tedarikçi"}
-                </p>
-                <p className="text-xs text-slate-300 truncate">{user?.email}</p>
-              </div>
-            </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/"
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-medium text-slate-200"
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Vitrin</span>
-              </Link>
-              <button
-                type="button"
-                onClick={handleLogout}
-                disabled={loggingOut}
-                className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-lg bg-rose-500/20 border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 cursor-pointer"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>{loggingOut ? "Çıkılıyor..." : "Çıkış Yap"}</span>
-              </button>
+      <Sheet
+        open={mobileMenuOpen}
+        onOpenChange={setMobileMenuOpen}
+        side="bottom"
+        title="Hesabım"
+        description={
+          user ? `${user.fullName || "Onaylı Tedarikçi"} · ${user.email}` : undefined
+        }
+      >
+        <div className="flex flex-col gap-4">
+          <div className="flex items-center gap-3 rounded-xl bg-slate-50 px-3 py-3">
+            <UserCircle2 className="w-9 h-9 text-orange-500 shrink-0" />
+            <div className="min-w-0">
+              <p className="text-sm font-semibold text-navy-900 truncate">
+                {user?.fullName || "Onaylı Tedarikçi"}
+              </p>
+              <p className="text-xs text-slate-500 truncate">{user?.email}</p>
             </div>
           </div>
-        )}
-      </header>
+
+          <PwaInstallButton
+            label="Tedarikçi Uygulamasını Kur"
+            appTitle="OtoBeyin Tedarikçi Portalı"
+            variant="dark"
+          />
+
+          <SheetClose asChild>
+            <Link
+              href="/"
+              className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500"
+            >
+              <ExternalLink className="w-4 h-4" />
+              <span>Vitrin</span>
+            </Link>
+          </SheetClose>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              handleLogout();
+            }}
+            disabled={loggingOut}
+            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-rose-200 bg-rose-50 px-3 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-500 disabled:opacity-60"
+          >
+            <LogOut className="w-4 h-4" />
+            <span>{loggingOut ? "Çıkılıyor..." : "Çıkış Yap"}</span>
+          </button>
+        </div>
+      </Sheet>
 
       {/* Ana İçerik Alanı */}
       <main className="flex-1 lg:pl-72 min-w-0">

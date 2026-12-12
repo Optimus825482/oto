@@ -5,6 +5,7 @@ import { Header } from "@/components/storefront/Header";
 import { QuickInquiryForm } from "@/components/storefront/QuickInquiryForm";
 import { HowItWorksSection } from "@/components/storefront/HowItWorksSection";
 import { ProductShowcase } from "@/components/storefront/ProductShowcase";
+import { InquirySheet } from "@/components/storefront/InquirySheet";
 import { Footer } from "@/components/storefront/Footer";
 import { PART_CATEGORIES } from "@/types/domain";
 import { getPublicSettingsBundle } from "@/lib/settings";
@@ -70,11 +71,11 @@ export default async function StorefrontPage({
   }).replace(/</g, "\\u003c");
 
   return (
-    <div className="min-h-screen flex flex-col bg-slate-50">
+    <div className="min-h-dvh flex flex-col bg-slate-50">
       <script type="application/ld+json">{jsonLd}</script>
       <Header />
       <main className="flex-1">
-        <section id="talep" className="bg-navy-950 text-white">
+        <section id="talep" className="scroll-mt-20 bg-navy-950 text-white">
           <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 sm:py-16 grid items-center gap-8 lg:grid-cols-[1fr_minmax(0,30rem)] lg:gap-14">
             <div className="space-y-5">
               <p className="text-xs font-bold tracking-widest text-orange-400">
@@ -109,7 +110,6 @@ export default async function StorefrontPage({
           <HowItWorksSection />
         </div>
         <PlatformSections
-          initialCategory={initialCategory}
           catalogSlot={
             <ProductShowcase
               initialCategory={initialCategory}
@@ -118,6 +118,7 @@ export default async function StorefrontPage({
             />
           }
         />
+        <InquirySheet />
       </main>
       <Footer
         company={company}

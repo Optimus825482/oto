@@ -15,10 +15,14 @@ import {
   FileText,
   Layers,
   RotateCcw,
+  CloudUpload,
 } from "lucide-react";
 import { PART_CATEGORIES } from "@/types/domain";
 import type { VinDecodeResult } from "@/lib/vin";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
+import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
+import { enqueueInquiry, type InquiryPayload } from "@/lib/offline-inquiry-queue";
+import { OfflineInquiryFlusher } from "@/components/storefront/OfflineInquiryFlusher";
 
 export interface QuickInquiryFormProps {
   prefillCategory?: string;
@@ -26,6 +30,10 @@ export interface QuickInquiryFormProps {
   /** Katalogdan gelince forma otomatik yazılan ürün bilgisi. */
   prefillNote?: string;
   prefillNonce?: number;
+  /** Aynı sayfada birden fazla form render edilirken id çakışmasını önler. */
+  instanceId?: string;
+  /** Sheet içinde gömülü render: tam ekran yükleme yerine kompakt kart. */
+  embedded?: boolean;
 }
 
 const VALID_CATEGORY_CODES = new Set<string>(PART_CATEGORIES.map((c) => c.code));
@@ -68,6 +76,8 @@ export function QuickInquiryForm({
   prefillPartCode = "",
   prefillNote = "",
   prefillNonce = 0,
+  instanceId = "hizli-talep",
+  embedded = false,
 }: QuickInquiryFormProps) {
   const [customerPhone, setCustomerPhone] = useState("");
   const [partCode, setPartCode] = useState("");
@@ -88,6 +98,8 @@ export function QuickInquiryForm({
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  // İnternet yokken cihazda bekletilen talep (kuyruk) durumu.
+  const [queued, setQueued] = useState(false);
   const [createdInquiry, setCreatedInquiry] =
     useState<CreatedInquiryResponse | null>(null);
   // Katalogdan gelen ürün kilidi: parça numarası otomatik dolu, düzenlenemez.
@@ -257,21 +269,30 @@ export function QuickInquiryForm({
       return;
     }
 
+    const payload: InquiryPayload = {
+      customerPhone: customerPhone.trim(),
+      customerName: customerName.trim() || undefined,
+      partCode: partCode.trim() || undefined,
+      vin: vin.trim() || undefined,
+      // Geçersiz kategori asla gönderilmez (ör. "ALL" URL parametresi).
+      category: normalizeCategory(category),
+      brand: vinResult?.brand || selectedBrand || undefined,
+      note: note.trim() || undefined,
+    };
+
+    // Çevrimdışıyken isteği hiç denemeden kuyruğa al.
+    if (!navigator.onLine) {
+      enqueueInquiry(payload);
+      setQueued(true);
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await fetch("/api/inquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          customerPhone: customerPhone.trim(),
-          customerName: customerName.trim() || undefined,
-          partCode: partCode.trim() || undefined,
-          vin: vin.trim() || undefined,
-          // Geçersiz kategori asla gönderilmez (ör. "ALL" URL parametresi).
-          category: normalizeCategory(category),
-          brand: vinResult?.brand || selectedBrand || undefined,
-          note: note.trim() || undefined,
-        }),
+        body: JSON.stringify(payload),
       });
 
       const data = await res.json();
@@ -292,9 +313,9 @@ export function QuickInquiryForm({
         })
       );
     } catch {
-      setSubmitError(
-        "Sunucuya bağlanırken bir sorun oluştu. Lütfen tekrar deneyiniz."
-      );
+      // Ağ hatası: talebi kaybetme, cihazdaki kuyruğa al.
+      enqueueInquiry(payload);
+      setQueued(true);
     } finally {
       setSubmitting(false);
     }
@@ -302,6 +323,7 @@ export function QuickInquiryForm({
 
   function handleReset() {
     setCreatedInquiry(null);
+    setQueued(false);
     setPartCode("");
     setVin("");
     setNote("");
@@ -314,20 +336,125 @@ export function QuickInquiryForm({
   }
 
   if (submitting) {
+    if (embedded) {
+      return (
+        <div
+          id={instanceId}
+          className={
+            embedded
+              ? "bg-transparent"
+              : "bg-white rounded-2xl border border-slate-200 shadow-sm"
+          }
+        >
+          <div
+            role="status"
+            aria-live="polite"
+            className="min-h-[16rem] flex flex-col items-center justify-center gap-3 p-6 text-center"
+          >
+            <Loader2 className="w-7 h-7 text-orange-500 animate-spin" />
+            <p className="text-sm font-semibold text-navy-900">
+              Talebiniz oluşturuluyor…
+            </p>
+          </div>
+          <OfflineInquiryFlusher />
+        </div>
+      );
+    }
     return (
-      <BrandLoadingScreen
-        title="Talebiniz Oluşturuluyor"
-        subtitle="Stok ve tedarik ağımızla eşleştiriliyor..."
-        badge="OTOBEYİNPAZARI AKILLI TEDARİK AĞI"
-      />
+      <>
+        <BrandLoadingScreen
+          title="Talebiniz Oluşturuluyor"
+          subtitle="Stok ve tedarik ağımızla eşleştiriliyor..."
+          badge="OTOBEYİNPAZARI AKILLI TEDARİK AĞI"
+        />
+        <OfflineInquiryFlusher />
+      </>
+    );
+  }
+
+  if (queued) {
+    return (
+      <div
+        id={instanceId}
+        className={
+          embedded
+            ? "rounded-2xl border border-orange-300 bg-orange-50/50 p-4"
+            : "bg-white rounded-2xl border-2 border-orange-400 shadow-lg p-6 sm:p-8"
+        }
+      >
+        <div className="flex flex-col sm:flex-row items-start gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-orange-100 text-orange-600 flex items-center justify-center shrink-0">
+            <CloudUpload className="w-7 h-7" />
+          </div>
+          <div className="flex-1 space-y-3">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 text-orange-700 text-xs font-bold border border-orange-200">
+              ÇEVRİMDIŞI KAYDEDİLDİ
+            </span>
+
+            <h3 className="text-xl sm:text-2xl font-bold text-navy-900">
+              Talebiniz cihazda kaydedildi
+            </h3>
+
+            <p className="text-sm text-slate-600 leading-relaxed">
+              İnternet bağlantınız geri geldiğinde otomatik olarak
+              gönderilecek.
+            </p>
+
+            <div className="flex flex-wrap gap-2 text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+              <span>
+                Telefon:{" "}
+                <strong className="font-mono text-navy-900">
+                  {customerPhone.trim()}
+                </strong>
+              </span>
+              {partCode.trim() && (
+                <span>
+                  • Parça Kodu:{" "}
+                  <strong className="font-mono text-navy-900">
+                    {partCode.trim()}
+                  </strong>
+                </span>
+              )}
+              {vin.trim() && (
+                <span>
+                  • Şase (VIN):{" "}
+                  <strong className="font-mono text-navy-900">
+                    {vin.trim()}
+                  </strong>
+                </span>
+              )}
+            </div>
+
+            <div className="pt-2 flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex items-center gap-1.5 px-4 py-3 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold transition-colors cursor-pointer"
+              >
+                <RotateCcw className="w-4 h-4" />
+                <span>Yeni Talep</span>
+              </button>
+              <PwaInstallButton
+                label="Uygulamayı Kur ve Bildirim Al"
+                appTitle="OtoBeyinPazari.com"
+              />
+            </div>
+          </div>
+        </div>
+        <OfflineInquiryFlusher />
+      </div>
     );
   }
 
   if (createdInquiry) {
     return (
       <div
-        id="hizli-talep"
-        className="bg-white rounded-2xl border-2 border-emerald-500 shadow-lg p-6 sm:p-8"
+        id={instanceId}
+        className={
+          embedded
+            ? "rounded-2xl border border-emerald-300 bg-emerald-50/50 p-4"
+            : "bg-white rounded-2xl border-2 border-emerald-500 shadow-lg p-6 sm:p-8"
+        }
       >
         <div className="flex flex-col sm:flex-row items-start gap-4">
           <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center shrink-0">
@@ -399,19 +526,31 @@ export function QuickInquiryForm({
                 <RotateCcw className="w-4 h-4" />
                 <span>Yeni Talep Oluştur</span>
               </button>
+              <PwaInstallButton
+                label="Uygulamayı Kur ve Bildirim Al"
+                appTitle="OtoBeyinPazari.com"
+              />
             </div>
           </div>
         </div>
+        <OfflineInquiryFlusher />
       </div>
     );
   }
 
   return (
     <div
-      id="hizli-talep"
-      className="bg-white rounded-2xl border border-slate-200 shadow-sm"
+      id={instanceId}
+      className={
+        embedded
+          ? "bg-transparent"
+          : "bg-white rounded-2xl border border-slate-200 shadow-sm"
+      }
     >
-      <form onSubmit={handleSubmit} className="p-5 sm:p-7 space-y-4">
+      <form
+        onSubmit={handleSubmit}
+        className={embedded ? "space-y-4" : "p-5 sm:p-7 space-y-4"}
+      >
         {submitError && (
           <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
             <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
@@ -437,7 +576,7 @@ export function QuickInquiryForm({
                   setProductLocked(false);
                   setProductSummary(null);
                 }}
-                className="shrink-0 rounded-lg border border-orange-300 px-2 py-1 text-[11px] font-bold text-orange-800 transition-colors hover:bg-orange-100"
+                className="shrink-0 inline-flex items-center justify-center min-h-[44px] rounded-lg border border-orange-300 px-3 py-2.5 text-[11px] font-bold text-orange-800 transition-colors hover:bg-orange-100"
               >
                 Kaldır
               </button>
@@ -449,7 +588,7 @@ export function QuickInquiryForm({
         <div className="grid grid-cols-1 gap-4">
           <div>
             <label
-              htmlFor="inquiry-phone"
+              htmlFor={`${instanceId}-phone`}
               className="block text-xs font-bold text-navy-900 uppercase tracking-wide mb-1.5"
             >
               Cep Telefonu <span className="text-orange-600">*</span>
@@ -457,20 +596,23 @@ export function QuickInquiryForm({
             <div className="relative">
               <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                id="inquiry-phone"
+                id={`${instanceId}-phone`}
                 type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                enterKeyHint="next"
                 required
                 value={customerPhone}
                 onChange={(e) => setCustomerPhone(e.target.value)}
                 placeholder="05XX XXX XX XX"
-                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-medium text-slate-900 placeholder:text-slate-400"
+                className="w-full pl-10 pr-4 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm font-medium text-slate-900 placeholder:text-slate-400"
               />
             </div>
           </div>
 
           <div className="relative">
             <label
-              htmlFor="inquiry-partcode"
+              htmlFor={`${instanceId}-partcode`}
               className="block text-xs font-bold text-navy-900 uppercase tracking-wide mb-1.5"
             >
               Beyin / Parça Numarası
@@ -478,9 +620,13 @@ export function QuickInquiryForm({
             <div className="relative">
               <Cpu className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                id="inquiry-partcode"
+                id={`${instanceId}-partcode`}
                 type="text"
                 autoComplete="off"
+                autoCapitalize="characters"
+                autoCorrect="off"
+                spellCheck={false}
+                enterKeyHint="send"
                 value={partCode}
                 readOnly={productLocked}
                 aria-readonly={productLocked}
@@ -495,7 +641,7 @@ export function QuickInquiryForm({
                   setShowSuggestions(true);
                 }}
                 placeholder="Örn: 0AM927769D"
-                className={`w-full pl-10 pr-9 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-mono font-medium text-slate-900 placeholder:font-sans placeholder:text-slate-400 ${
+                className={`w-full pl-10 pr-9 py-3 rounded-xl border border-slate-300 focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm font-mono font-medium text-slate-900 placeholder:font-sans placeholder:text-slate-400 ${
                   productLocked ? "bg-slate-50 cursor-default" : ""
                 }`}
               />
@@ -506,9 +652,9 @@ export function QuickInquiryForm({
 
             {/* Live Archive Autocomplete Dropdown */}
             {showSuggestions && partCode.trim().length >= 2 && (
-              <div className="mt-1.5 max-h-56 overflow-y-auto rounded-xl border border-slate-200 bg-white shadow-xl">
+              <div className="absolute left-0 right-0 top-full z-30 mt-1.5 max-h-64 overflow-y-auto overscroll-contain rounded-xl border border-slate-200 bg-white shadow-xl">
                 {partSuggestions.length > 0 ? (
-                  <div className="max-h-72 overflow-y-auto divide-y divide-slate-100">
+                  <div className="divide-y divide-slate-100">
                     <div className="px-3 py-1.5 bg-slate-50 text-[11px] font-bold text-slate-500 flex items-center justify-between">
                       <span>Arşivden Uyumlu Seçenekler ({partSuggestions.length})</span>
                       <span className="text-orange-600">Seçmek için tıklayın</span>
@@ -517,7 +663,7 @@ export function QuickInquiryForm({
                       <button
                         key={item.id}
                         type="button"
-                        onMouseDown={(e) => {
+                        onPointerDown={(e) => {
                           e.preventDefault();
                           setPartCode(item.oemCode);
                           setSelectedBrand(item.brand);
@@ -581,7 +727,7 @@ export function QuickInquiryForm({
         </div>
 
         <details className="group rounded-xl border border-slate-200">
-          <summary className="cursor-pointer select-none px-4 py-3 text-sm font-semibold text-navy-900">
+          <summary className="cursor-pointer select-none px-4 py-3.5 text-sm font-semibold text-navy-900">
             Şase numarası ile ara veya not ekle
           </summary>
           <div className="space-y-4 border-t border-slate-200 p-4">
@@ -589,7 +735,7 @@ export function QuickInquiryForm({
         <div className="space-y-2.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <label
-              htmlFor="inquiry-vin"
+              htmlFor={`${instanceId}-vin`}
               className="text-xs font-bold text-navy-900 uppercase tracking-wide flex items-center gap-1.5"
             >
               <CarFront className="w-4 h-4 text-orange-500" />
@@ -602,8 +748,12 @@ export function QuickInquiryForm({
 
           <div className="flex flex-col sm:flex-row gap-2">
             <input
-              id="inquiry-vin"
+              id={`${instanceId}-vin`}
               type="text"
+              inputMode="text"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
               maxLength={17}
               value={vin}
               onChange={(e) => {
@@ -616,13 +766,13 @@ export function QuickInquiryForm({
                 }
               }}
               placeholder="Örn: WDF63960313482910 veya WVWZZZ3CZEE104829"
-              className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-sm font-mono uppercase text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:text-slate-400"
+              className="flex-1 px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20 outline-none text-base sm:text-sm font-mono uppercase text-slate-900 placeholder:normal-case placeholder:font-sans placeholder:text-slate-400"
             />
             <button
               type="button"
               onClick={() => handleDecodeVin()}
               disabled={vinDecoding}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-sm transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] cursor-pointer shrink-0"
+              className="inline-flex items-center justify-center gap-1.5 min-h-[44px] px-4 py-2.5 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white text-xs sm:text-sm font-bold shadow-sm transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] cursor-pointer shrink-0"
             >
               {vinDecoding ? (
                 <>
@@ -757,7 +907,7 @@ export function QuickInquiryForm({
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
             <label
-              htmlFor="inquiry-name"
+              htmlFor={`${instanceId}-name`}
               className="block text-xs font-semibold text-slate-600 mb-1"
             >
               Ad Soyad / Servis Adı (Opsiyonel)
@@ -765,19 +915,21 @@ export function QuickInquiryForm({
             <div className="relative">
               <User className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                id="inquiry-name"
+                id={`${instanceId}-name`}
                 type="text"
+                autoComplete="name"
+                enterKeyHint="next"
                 value={customerName}
                 onChange={(e) => setCustomerName(e.target.value)}
                 placeholder="Örn: Ahmet Usta"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:border-orange-500 outline-none text-sm text-slate-900"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:border-orange-500 outline-none text-base sm:text-sm text-slate-900"
               />
             </div>
           </div>
 
           <div>
             <label
-              htmlFor="inquiry-category"
+              htmlFor={`${instanceId}-category`}
               className="block text-xs font-semibold text-slate-600 mb-1"
             >
               Parça Kategorisi
@@ -785,10 +937,10 @@ export function QuickInquiryForm({
             <div className="relative">
               <Layers className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <select
-                id="inquiry-category"
+                id={`${instanceId}-category`}
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:border-orange-500 outline-none text-sm text-slate-900 bg-white"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:border-orange-500 outline-none text-base sm:text-sm text-slate-900 bg-white"
               >
                 {PART_CATEGORIES.map((cat) => (
                   <option key={cat.code} value={cat.code}>
@@ -801,7 +953,7 @@ export function QuickInquiryForm({
 
           <div>
             <label
-              htmlFor="inquiry-note"
+              htmlFor={`${instanceId}-note`}
               className="block text-xs font-semibold text-slate-600 mb-1"
             >
               Not / Açıklama (Opsiyonel)
@@ -809,12 +961,14 @@ export function QuickInquiryForm({
             <div className="relative">
               <FileText className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                id="inquiry-note"
+                id={`${instanceId}-note`}
                 type="text"
+                autoComplete="off"
+                enterKeyHint="done"
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder="Örn: Su almış, kodlanacak"
-                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:border-orange-500 outline-none text-sm text-slate-900"
+                className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-slate-200 focus:border-orange-500 outline-none text-base sm:text-sm text-slate-900"
               />
             </div>
           </div>
@@ -841,6 +995,7 @@ export function QuickInquiryForm({
           )}
         </button>
       </form>
+      <OfflineInquiryFlusher />
     </div>
   );
 }

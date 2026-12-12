@@ -3,8 +3,11 @@ import type { ReactNode } from "react";
 import SupplierShell from "@/components/supplier/SupplierShell";
 
 export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
   themeColor: "#0A2240",
   viewportFit: "cover",
+  interactiveWidget: "resizes-content",
 };
 
 export const metadata: Metadata = {

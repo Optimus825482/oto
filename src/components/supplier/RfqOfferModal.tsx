@@ -4,17 +4,16 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
-  Cpu,
   FileText,
   Loader2,
   Send,
   Truck,
-  X,
   Camera,
   Trash2,
 } from "lucide-react";
 import { PART_CATEGORIES } from "@/types/domain";
 import { compressImageToDataUrl } from "@/lib/image-client";
+import { Sheet } from "@/components/ui/Sheet";
 
 export interface SupplierMyOffer {
   id: string;
@@ -78,21 +77,12 @@ export default function RfqOfferModal({
   const [photoProcessing, setPhotoProcessing] = useState(false);
   const [photoError, setPhotoError] = useState<string | null>(null);
   const priceInputRef = useRef<HTMLInputElement | null>(null);
-  const restoreFocusRef = useRef<HTMLElement | null>(null);
 
-  // Açılınca ilk input'a odaklan, body scroll kilitle, kapanınca odağı geri ver
+  // Açılınca ilk input'a odaklan (odak tuzağı ve geri yükleme Sheet'te)
   useEffect(() => {
     if (!rfq) return;
-    restoreFocusRef.current = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
     const focusTimer = window.setTimeout(() => priceInputRef.current?.focus(), 0);
-    return () => {
-      window.clearTimeout(focusTimer);
-      document.body.style.overflow = previousOverflow;
-      const target = restoreFocusRef.current;
-      if (target && typeof target.focus === "function") target.focus();
-    };
+    return () => window.clearTimeout(focusTimer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rfq?.id]);
 
@@ -147,17 +137,6 @@ export default function RfqOfferModal({
     setPhotoPreviews((current) => current.filter((_, i) => i !== index));
   }
 
-  useEffect(() => {
-    if (!rfq) return;
-    function onKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape" && !submitting) {
-        onClose();
-      }
-    }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [rfq, submitting, onClose]);
-
   if (!rfq) return null;
 
   const categoryLabel =
@@ -210,51 +189,21 @@ export default function RfqOfferModal({
   }
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-navy-950/60 backdrop-blur-xs p-4"
-      onClick={() => {
-        if (!submitting) onClose();
+    <Sheet
+      open={Boolean(rfq)}
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
+      title={rfq.myOffer ? "Teklifi Güncelle" : "Bende Var — Fiyat Gönder"}
+      description={`Talep Kodu: ${rfq.code}`}
+      closeLabel="Modalı kapat"
+      className="[--obp-sheet-max:36rem]"
+      bodyClassName="obp-sheet-body--flush"
+      preventClose={submitting}
+      disableDrag={submitting}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="rfq-modal-title"
-        onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-xl rounded-2xl bg-white border border-slate-200 shadow-2xl overflow-hidden max-h-[90vh] flex flex-col"
-      >
-        {/* Başlık */}
-        <div className="bg-navy-900 px-6 py-4 text-white flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <Cpu className="w-5 h-5 text-orange-400 shrink-0" />
-            <div>
-              <h2 id="rfq-modal-title" className="text-base sm:text-lg font-bold">
-                {rfq.myOffer
-                  ? "Teklifi Güncelle"
-                  : "Bende Var — Fiyat Gönder"}
-              </h2>
-              <p className="text-xs text-slate-300">
-                Talep Kodu: <span className="font-mono font-semibold text-white">{rfq.code}</span>
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={submitting}
-            aria-label="Modalı kapat"
-            className="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-white/10 transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {/* Kaydırılabilir İçerik */}
-        <form
-          onSubmit={handleSubmit}
-          className="p-5 sm:p-6 space-y-5 overflow-y-auto"
-        >
+      {/* Kaydırılabilir İçerik */}
+      <form onSubmit={handleSubmit} className="p-5 sm:p-6 space-y-5">
           {/* Talep Özeti */}
           <div className="rounded-xl bg-slate-50 border border-slate-200 p-4 space-y-2.5 text-sm">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -397,7 +346,7 @@ export default function RfqOfferModal({
               value={conditionNote}
               onChange={(e) => setConditionNote(e.target.value)}
               placeholder="Orijinal çıkma, açılmamış etiketli, pinler sağlam"
-              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
+              className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-base sm:text-sm text-slate-900 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-orange-500/30 focus:border-orange-500"
             />
           </div>
 
@@ -512,7 +461,6 @@ export default function RfqOfferModal({
             </button>
           </div>
         </form>
-      </div>
-    </div>
+    </Sheet>
   );
 }
