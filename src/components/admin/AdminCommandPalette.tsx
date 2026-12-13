@@ -96,9 +96,9 @@ const ITEMS = [
   {
     group: "Sistem",
     items: [
+      { label: "Firma Bilgileri", href: "/admin/firma", icon: Contact },
       { label: "Entegrasyonlar", href: "/admin/ayarlar", icon: Plug },
       { label: "Ek Hizmetler", href: "/admin/ek-hizmetler", icon: Sparkles },
-      { label: "Firma Bilgileri", href: "/admin/firma", icon: Contact },
     ],
   },
 ] as const;

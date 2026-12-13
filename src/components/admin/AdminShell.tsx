@@ -74,8 +74,8 @@ const NAV_GROUPS: {
   {
     label: "SİSTEM",
     items: [
-      { href: "/admin/ayarlar", label: "Entegrasyonlar", icon: Plug },
       { href: "/admin/firma", label: "Firma Bilgileri", icon: Contact },
+      { href: "/admin/ayarlar", label: "Entegrasyonlar", icon: Plug },
       { href: "/admin/ek-hizmetler", label: "Ek Hizmetler", icon: Sparkles },
     ],
   },

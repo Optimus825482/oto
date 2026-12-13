@@ -208,8 +208,8 @@ export default function AdminHomePage() {
       title: "Entegrasyonlar",
       desc: "SMS/WhatsApp, kargo, VIN API, firma bilgileri ve ek hizmet ayarları.",
       links: [
-        { href: "/admin/ayarlar", label: "Entegrasyonlar" },
         { href: "/admin/firma", label: "Firma Bilgileri" },
+        { href: "/admin/ayarlar", label: "Entegrasyonlar" },
         { href: "/admin/ek-hizmetler", label: "Ek Hizmetler" },
       ],
       badge: null,
