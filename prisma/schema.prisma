@@ -102,6 +102,8 @@ model User {
   passwordHash    String
   fullName        String
   phone           String?
+  /// Müşteri hesabında telefonun SMS OTP ile doğrulandığı an; talepler bu telefonla eşleştirilir.
+  phoneVerifiedAt DateTime?
   role            UserRole         @default(CUSTOMER)
   isActive        Boolean          @default(true)
   /// Oturum iptali: şifre değişince / "tüm oturumları kapat" ile artırılır; JWT'deki değerle eşleşmeyen oturum geçersizdir.

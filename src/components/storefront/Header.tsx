@@ -8,6 +8,7 @@ import {
   LogIn,
   Menu,
   PackageSearch,
+  UserRound,
   type LucideIcon,
 } from "lucide-react";
 import { Sheet, SheetClose } from "@/components/ui/Sheet";
@@ -24,6 +25,7 @@ const MENU_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/#nasil-calisir", label: "Nasıl Çalışır", icon: HelpCircle },
   { href: "/#katalog", label: "Ürün Kataloğu", icon: Boxes },
   { href: "/takip", label: "Sipariş Takip", icon: PackageSearch },
+  { href: "/hesabim", label: "Hesabım / Giriş", icon: UserRound },
   { href: "/giris", label: "Tedarikçi Girişi", icon: LogIn },
 ];
 
@@ -48,6 +50,7 @@ export function Header() {
           <nav aria-label="Ana menü" className="hidden lg:flex items-center gap-1">
             <Link href="/#nasil-calisir" className={LINK}>Nasıl Çalışır</Link>
             <Link href="/takip" className={LINK}>Sipariş Takip</Link>
+            <Link href="/hesabim" className={LINK}>Hesabım / Giriş</Link>
           </nav>
 
           <button

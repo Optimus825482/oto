@@ -4,6 +4,7 @@ import { prisma } from "@/lib/db";
 import { notifyAsync } from "@/lib/adapters/notifications";
 import { getTrustedClientIp } from "@/lib/client-ip";
 import { isRateLimited, registerRateLimitHit } from "@/lib/rate-limit";
+import { sessionOwnsInquiry } from "@/lib/customer-account";
 import { phoneLast4Matches } from "@/lib/phone-verification";
 
 const RETURN_WINDOW_DAYS = 14;
@@ -36,18 +37,20 @@ export async function POST(
     );
   }
 
+  const ownerVerified = await sessionOwnsInquiry(inquiry.customerPhone);
   const codeKey = `return-phone4:${inquiry.code}`;
   const ipKey = `return-phone4-ip:${getTrustedClientIp(req)}`;
   if (
-    (await isRateLimited(codeKey, PHONE4_CODE_LIMIT)) ||
-    (await isRateLimited(ipKey, PHONE4_IP_LIMIT))
+    !ownerVerified &&
+    ((await isRateLimited(codeKey, PHONE4_CODE_LIMIT)) ||
+      (await isRateLimited(ipKey, PHONE4_IP_LIMIT)))
   ) {
     return NextResponse.json(
       { error: "Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin." },
       { status: 429 }
     );
   }
-  if (!phoneLast4Matches(inquiry.customerPhone, phone4)) {
+  if (!ownerVerified && !phoneLast4Matches(inquiry.customerPhone, phone4)) {
     await registerRateLimitHit(codeKey, PHONE4_CODE_LIMIT);
     await registerRateLimitHit(ipKey, PHONE4_IP_LIMIT);
     return NextResponse.json(

@@ -105,7 +105,13 @@ export default function GirisPage() {
       } else if (role === "SUPPLIER") {
         router.push("/tedarikci");
       } else {
-        router.push("/");
+        const next =
+          typeof window !== "undefined"
+            ? new URLSearchParams(window.location.search).get("next")
+            : null;
+        router.push(
+          next && next.startsWith("/") && !next.startsWith("//") ? next : "/hesabim",
+        );
       }
       router.refresh();
     } catch {
@@ -283,6 +289,16 @@ export default function GirisPage() {
                   Şifremi unuttum
                 </button>
               </div>
+
+              <p className="text-center text-sm text-slate-600">
+                Hesabınız yok mu?{" "}
+                <Link
+                  href="/kayit"
+                  className="font-semibold text-navy-900 hover:text-orange-600 underline-offset-4 hover:underline"
+                >
+                  Kayıt olun
+                </Link>
+              </p>
             </form>
             )}
           </section>

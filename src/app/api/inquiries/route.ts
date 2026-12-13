@@ -20,6 +20,7 @@ import {
   isInquiryOtpRequired,
   phoneLast4Matches,
 } from "@/lib/phone-verification";
+import { sessionOwnsInquiry } from "@/lib/customer-account";
 
 const createInquirySchema = z.object({
   customerName: z.string().trim().optional(),
@@ -292,8 +293,11 @@ export async function GET(req: Request) {
     );
   }
 
+  // Giriş yapmış ve telefonu doğrulanmış sahip, son 4 hane girmeden doğrulanmış sayılır.
+  const ownerVerified = await sessionOwnsInquiry(inquiry.customerPhone);
+
   // phone4 yoksa yalnızca durum özeti; kişisel detay ve ödeme linki dönmez.
-  if (!phone4) {
+  if (!phone4 && !ownerVerified) {
     return NextResponse.json({
       inquiry: {
         code: inquiry.code,
@@ -306,26 +310,29 @@ export async function GET(req: Request) {
     });
   }
 
-  const codeKey = `track-phone4:${inquiry.code}`;
-  const ipKey = `track-phone4-ip:${getTrustedClientIp(req)}`;
-  if (
-    (await isRateLimited(codeKey, TRACK_CODE_LIMIT)) ||
-    (await isRateLimited(ipKey, TRACK_IP_LIMIT))
-  ) {
-    return NextResponse.json(
-      { error: "Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin." },
-      { status: 429 }
-    );
+  if (!ownerVerified) {
+    const codeKey = `track-phone4:${inquiry.code}`;
+    const ipKey = `track-phone4-ip:${getTrustedClientIp(req)}`;
+    if (
+      (await isRateLimited(codeKey, TRACK_CODE_LIMIT)) ||
+      (await isRateLimited(ipKey, TRACK_IP_LIMIT))
+    ) {
+      return NextResponse.json(
+        { error: "Çok fazla hatalı deneme. Lütfen 15 dakika sonra tekrar deneyin." },
+        { status: 429 }
+      );
+    }
+    // phone4 burada her zaman doludur: boşsa ve sahip değilse yukarıda dönülür.
+    if (!phoneLast4Matches(inquiry.customerPhone, phone4!)) {
+      await registerRateLimitHit(codeKey, TRACK_CODE_LIMIT);
+      await registerRateLimitHit(ipKey, TRACK_IP_LIMIT);
+      return NextResponse.json(
+        { error: "Telefon numarasının son 4 hanesi eşleşmedi." },
+        { status: 403 }
+      );
+    }
+    await resetRateLimit(codeKey);
   }
-  if (!phoneLast4Matches(inquiry.customerPhone, phone4)) {
-    await registerRateLimitHit(codeKey, TRACK_CODE_LIMIT);
-    await registerRateLimitHit(ipKey, TRACK_IP_LIMIT);
-    return NextResponse.json(
-      { error: "Telefon numarasının son 4 hanesi eşleşmedi." },
-      { status: 403 }
-    );
-  }
-  await resetRateLimit(codeKey);
 
   return NextResponse.json({
     inquiry: {
