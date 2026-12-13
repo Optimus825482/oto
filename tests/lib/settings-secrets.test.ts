@@ -39,6 +39,9 @@ const base: IntegrationSettingsDTO = {
   parasutUsername: "",
   parasutPassword: "",
   parasutCompanyId: "",
+  oemProvider: "local",
+  oemApiUrl: "",
+  oemApiKey: "",
 };
 
 describe("entegrasyon sırlarının şifrelenmesi", () => {
