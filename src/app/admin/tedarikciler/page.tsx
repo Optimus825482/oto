@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   Building2,
@@ -524,7 +525,12 @@ export default function SuppliersAndCatalogPage() {
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
                             <h2 className="text-sm font-bold text-navy-900">
-                              {sup.companyName}
+                              <Link
+                                href={`/admin/tedarikciler/${sup.id}`}
+                                className="hover:text-orange-600 hover:underline"
+                              >
+                                {sup.companyName}
+                              </Link>
                             </h2>
                             <span
                               className={`px-2 py-0.5 rounded-full text-[11px] font-bold ${

@@ -85,6 +85,19 @@ export async function GET() {
     }),
   ]);
 
+  // Kâr/zarar: ödemesi alınmış (emanet veya serbest) siparişler.
+const profitAgg = await prisma.order.aggregate({
+  where: { paymentStatus: { in: ["ESCROW_HELD", "RELEASED"] } },
+  _sum: {
+    customerPrice: true,
+    purchasePrice: true,
+    shippingCost: true,
+    netProfit: true,
+    refundedAmount: true,
+  },
+  _count: { _all: true },
+});
+
   return NextResponse.json({
     suppliers: suppliers.map((supplier) => ({
       ...supplier,
@@ -117,6 +130,14 @@ export async function GET() {
       payableBalance: roundMoney(payableAgg._sum.balance ?? 0),
       pendingInvoiceCount: pendingOrders.length,
       paidPayoutCount,
+    },
+    profit: {
+      orderCount: profitAgg._count._all,
+      revenue: roundMoney(profitAgg._sum.customerPrice ?? 0),
+      purchaseCost: roundMoney(profitAgg._sum.purchasePrice ?? 0),
+      shippingCost: roundMoney(profitAgg._sum.shippingCost ?? 0),
+      refunded: roundMoney(profitAgg._sum.refundedAmount ?? 0),
+      netProfit: roundMoney(profitAgg._sum.netProfit ?? 0),
     },
   });
 }

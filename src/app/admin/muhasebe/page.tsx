@@ -8,6 +8,7 @@ import {
   FileText,
   Loader2,
   RefreshCw,
+  TrendingUp,
   Wallet,
 } from "lucide-react";
 import { formatTRY } from "@/types/domain";
@@ -66,6 +67,14 @@ interface AccountingData {
     payableBalance: number;
     pendingInvoiceCount: number;
     paidPayoutCount: number;
+  };
+  profit?: {
+    orderCount: number;
+    revenue: number;
+    purchaseCost: number;
+    shippingCost: number;
+    refunded: number;
+    netProfit: number;
   };
 }
 
@@ -278,6 +287,41 @@ export default function AccountingPage() {
           <span>Yenile</span>
         </button>
       </div>
+
+      {/* Kâr / Zarar */}
+      <section className="bg-white rounded-2xl border border-slate-200 p-4">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
+            Kâr / Zarar (ödemesi alınan siparişler)
+          </p>
+          <TrendingUp className="w-4 h-4 text-emerald-600 shrink-0" />
+        </div>
+        <p
+          className={`text-3xl font-extrabold tabular-nums mt-1 ${
+            data?.profit && data.profit.netProfit < 0
+              ? "text-rose-600"
+              : "text-emerald-600"
+          }`}
+        >
+          {data?.profit ? formatTRY(data.profit.netProfit) : "—"}
+        </p>
+        {data?.profit && (
+          <dl className="mt-3 grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs">
+            {[
+              ["Sipariş", String(data.profit.orderCount)],
+              ["Ciro", formatTRY(data.profit.revenue)],
+              ["Alış maliyeti", formatTRY(data.profit.purchaseCost)],
+              ["Kargo", formatTRY(data.profit.shippingCost)],
+              ["İade", formatTRY(data.profit.refunded)],
+            ].map(([k, v]) => (
+              <div key={k}>
+                <dt className="text-slate-500">{k}</dt>
+                <dd className="font-bold tabular-nums text-navy-900">{v}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
 
       {/* KPI kartları */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-3">
