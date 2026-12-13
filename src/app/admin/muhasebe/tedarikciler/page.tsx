@@ -15,6 +15,8 @@ import {
   X,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { formatTRY } from "@/types/domain";
 
 interface SupplierRow {
@@ -135,6 +137,16 @@ export default function SupplierManagementPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/muhasebe" label="Muhasebe Özeti" />
+        <AdminBreadcrumb
+          items={[
+            { label: "Ön Muhasebe", href: "/admin/muhasebe" },
+            { label: "Tedarikçi Yönetimi" },
+          ]}
+        />
+      </div>
+
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">

@@ -3,6 +3,8 @@
 import React, { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
 import { DEFAULT_COMPANY_INFO, type CompanyInfo } from "@/lib/company-info";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 
 const FIELDS: { key: keyof CompanyInfo; label: string; type?: string; required?: boolean }[] = [
   { key: "companyName", label: "Firma Adı", required: true },
@@ -54,6 +56,10 @@ export default function CompanyPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/ayarlar" label="Entegrasyonlar" />
+        <AdminBreadcrumb items={[{ label: "Sistem", href: "/admin/ayarlar" }, { label: "Firma Bilgileri" }]} />
+      </div>
       <div>
         <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
           <Building2 className="w-6 h-6 text-orange-500" />

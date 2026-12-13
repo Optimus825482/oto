@@ -23,6 +23,8 @@ import {
 import RfqComparePanel, {
   AdminInquiry,
 } from "@/components/admin/RfqComparePanel";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { Sheet } from "@/components/ui/Sheet";
 import { INQUIRY_STATUS_LABELS, formatTRY } from "@/types/domain";
 
@@ -574,6 +576,11 @@ export default function AdminDashboardPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin" label="Kontrol Paneli" />
+        <AdminBreadcrumb items={[{ label: "Kontrol Paneli", href: "/admin" }, { label: "Talepler" }]} />
+      </div>
+
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

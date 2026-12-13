@@ -28,6 +28,8 @@ import { PART_CATEGORIES, formatTRY } from "@/types/domain";
 import AdminDataTable, {
   type AdminTableColumn,
 } from "@/components/admin/AdminDataTable";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { Sheet } from "@/components/ui/Sheet";
 import { compressImageToDataUrl } from "@/lib/image-client";
 
@@ -1030,6 +1032,17 @@ export default function AdminArchivePage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/urunler" label="Ürün & Stok" />
+        <AdminBreadcrumb
+          items={[
+            { label: "İçerik Yönetimi" },
+            { label: "Ürün & Stok", href: "/admin/urunler" },
+            { label: "Parça Arşivi" },
+          ]}
+        />
+      </div>
+
       {/* Header */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>

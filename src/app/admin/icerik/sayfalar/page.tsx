@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import { LayoutTemplate } from "lucide-react";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 
 type ContentKey =
   | "hero.title"
@@ -99,6 +101,17 @@ export default function PageContentAdminPage() {
 
   return (
     <div className="space-y-6 max-w-2xl">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/urunler" label="Ürün & Stok" />
+        <AdminBreadcrumb
+          items={[
+            { label: "İçerik Yönetimi" },
+            { label: "Ürün & Stok", href: "/admin/urunler" },
+            { label: "Sayfa İçerikleri" },
+          ]}
+        />
+      </div>
+
       <div>
         <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
           <LayoutTemplate className="w-6 h-6 text-orange-500" />

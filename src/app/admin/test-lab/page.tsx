@@ -15,6 +15,8 @@ import {
   Truck,
   XCircle,
 } from "lucide-react";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { INQUIRY_STATUS_LABELS, formatTRY } from "@/types/domain";
 
 interface AdminTestLabOrder {
@@ -250,6 +252,17 @@ export default function TestLabPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/talepler" label="Talepler" />
+        <AdminBreadcrumb
+          items={[
+            { label: "Kontrol Paneli", href: "/admin" },
+            { label: "Talepler", href: "/admin/talepler" },
+            { label: "Test Lab" },
+          ]}
+        />
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

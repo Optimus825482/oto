@@ -11,6 +11,8 @@ import {
   Wallet,
   X,
 } from "lucide-react";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { formatTRY } from "@/types/domain";
 
 interface PendingInvoice {
@@ -117,6 +119,16 @@ export default function EInvoicePage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/muhasebe" label="Muhasebe Özeti" />
+        <AdminBreadcrumb
+          items={[
+            { label: "Ön Muhasebe", href: "/admin/muhasebe" },
+            { label: "E-Fatura" },
+          ]}
+        />
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

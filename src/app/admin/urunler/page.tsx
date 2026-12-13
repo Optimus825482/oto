@@ -28,6 +28,8 @@ import { compressImageToDataUrl } from "@/lib/image-client";
 import AdminDataTable, {
   type AdminTableColumn,
 } from "@/components/admin/AdminDataTable";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { Sheet } from "@/components/ui/Sheet";
 import { setProductFlag } from "./actions";
 
@@ -579,6 +581,11 @@ export default function AdminProductsPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin" label="Kontrol Paneli" />
+        <AdminBreadcrumb items={[{ label: "İçerik Yönetimi" }, { label: "Ürün & Stok" }]} />
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

@@ -14,6 +14,8 @@ import {
   Smartphone,
   XCircle,
 } from "lucide-react";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 
 interface SeoCheck {
   id: string;
@@ -146,6 +148,16 @@ export default function SeoAuditPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/analytics" label="Analytics & SEO" />
+        <AdminBreadcrumb
+          items={[
+            { label: "Analytics & SEO", href: "/admin/analytics" },
+            { label: "SEO Denetimi" },
+          ]}
+        />
+      </div>
+
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">

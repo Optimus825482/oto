@@ -16,6 +16,8 @@ import {
   Upload,
   Wallet,
 } from "lucide-react";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { PART_CATEGORIES, formatTRY } from "@/types/domain";
 
 interface AdminSupplierRow {
@@ -419,6 +421,17 @@ export default function SuppliersAndCatalogPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/talepler" label="Talepler" />
+        <AdminBreadcrumb
+          items={[
+            { label: "Kontrol Paneli", href: "/admin" },
+            { label: "Talepler", href: "/admin/talepler" },
+            { label: "Tedarikçiler" },
+          ]}
+        />
+      </div>
+
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>

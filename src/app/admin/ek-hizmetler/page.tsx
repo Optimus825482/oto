@@ -4,6 +4,8 @@ import React, { useState } from "react";
 import { Sparkles } from "lucide-react";
 import { CoreExchangePanel } from "@/components/admin/services/CoreExchangePanel";
 import { VinProgrammingPanel } from "@/components/admin/services/VinProgrammingPanel";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 
 const SERVICE_TABS = ["core-exchange", "vin-programming"] as const;
 type ServiceTab = (typeof SERVICE_TABS)[number];
@@ -39,6 +41,10 @@ export default function ExtraServicesPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin" label="Kontrol Paneli" />
+        <AdminBreadcrumb items={[{ label: "Sistem" }, { label: "Ek Hizmetler" }]} />
+      </div>
       <div>
         <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
           <Sparkles className="w-6 h-6 text-orange-500" />

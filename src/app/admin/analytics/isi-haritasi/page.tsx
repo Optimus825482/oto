@@ -1,15 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import React, { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
-  ArrowLeft,
   Flame,
   Loader2,
   MousePointerClick,
   RefreshCw,
 } from "lucide-react";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 
 interface HeatmapCell {
   x: number;
@@ -105,15 +105,18 @@ export default function AdminAnalyticsHeatmapPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/analytics" label="Analytics & SEO" />
+        <AdminBreadcrumb
+          items={[
+            { label: "Analytics & SEO", href: "/admin/analytics" },
+            { label: "Tıklama Isı Haritası" },
+          ]}
+        />
+      </div>
+
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <Link
-            href="/admin/analytics"
-            className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-500 hover:text-navy-900"
-          >
-            <ArrowLeft className="w-3.5 h-3.5" />
-            Analytics &amp; SEO
-          </Link>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
             <Flame className="w-6 h-6 text-orange-500" />
             <span>Tıklama Isı Haritası</span>

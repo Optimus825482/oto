@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { Package } from "lucide-react";
 import { PART_CATEGORIES } from "@/types/domain";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 
 interface StockItem {
   id: string;
@@ -126,6 +128,17 @@ export default function StockPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin/urunler" label="Ürün & Stok" />
+        <AdminBreadcrumb
+          items={[
+            { label: "İçerik Yönetimi" },
+            { label: "Ürün & Stok", href: "/admin/urunler" },
+            { label: "Beyin Stoğu" },
+          ]}
+        />
+      </div>
+
       <div>
         <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
           <Package className="w-6 h-6 text-orange-500" />

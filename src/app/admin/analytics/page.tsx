@@ -27,6 +27,8 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react";
+import { AdminBackLink } from "@/components/admin/AdminBackLink";
+import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 
 interface SeoSettings {
   seoTitle: string;
@@ -476,6 +478,12 @@ export default function AdminAnalyticsPage() {
 
   return (
     <div className="space-y-6">
+      <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+        <AdminBackLink href="/admin" label="Kontrol Paneli" />
+        <AdminBreadcrumb
+          items={[{ label: "Kontrol Paneli", href: "/admin" }, { label: "Analytics & SEO" }]}
+        />
+      </div>
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
