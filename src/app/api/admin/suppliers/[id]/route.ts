@@ -182,3 +182,61 @@ export async function DELETE(
 
   return NextResponse.json({ ok: true });
 }
+
+/** Tedarikçi firma detayı: profil, teklifler, siparişler ve cari hareketler. */
+export async function GET(
+  _req: Request,
+  context: { params: Promise<{ id: string }> }
+) {
+  const auth = await requireRole(["ADMIN", "OPERATOR"]);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+  const { id } = await context.params;
+
+  const supplier = await prisma.supplierProfile.findUnique({
+    where: { id },
+    include: {
+      user: { select: { email: true, fullName: true, phone: true } },
+      offers: {
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          inquiryId: true,
+          purchasePrice: true,
+          shippingDays: true,
+          status: true,
+          createdAt: true,
+          inquiry: { select: { code: true, brand: true, partCode: true } },
+        },
+      },
+      orders: {
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          orderNo: true,
+          status: true,
+          paymentStatus: true,
+          purchasePrice: true,
+          createdAt: true,
+          inquiry: { select: { id: true, code: true, brand: true, partCode: true } },
+        },
+      },
+      ledgerEntries: { orderBy: { createdAt: "desc" }, take: 100 },
+    },
+  });
+  if (!supplier) {
+    return NextResponse.json({ error: "Tedarikçi bulunamadı." }, { status: 404 });
+  }
+
+  // IBAN tam olarak döndürülmez.
+  const { iban, ...rest } = supplier;
+  return NextResponse.json({
+    supplier: {
+      ...rest,
+      ibanMasked: iban ? `${iban.slice(0, 4)} •••• ${iban.slice(-4)}` : null,
+    },
+  });
+}
