@@ -2,6 +2,21 @@ import { PrismaClient, PartCategory } from "@prisma/client";
 import fs from "node:fs";
 import path from "node:path";
 import { normalizePartCode } from "../src/lib/vin";
+import {
+  fingerprintFiles,
+  isAlreadyImported,
+  markImported,
+  parseImportFlags,
+} from "./import-guard";
+
+// Kullanım: npm run db:import-archive [-- --once] [-- --overwrite]
+// Varsayılan davranış YALNIZCA EKLEME'dir: katalogda normalizedCode'u zaten bulunan
+// satırlara dokunulmaz, böylece admin panelinden yapılan düzenlemeler ezilmez.
+//   --once       Aynı arşiv sürümü daha önce aktarıldıysa hiçbir şey yapmaz
+//                (konteyner açılışında kullanılır).
+//   --overwrite  (veya CATALOG_IMPORT_OVERWRITE=true) mevcut satırları arşiv
+//                değerleriyle günceller. Admin düzenlemelerini ezer; bilinçli kullanın.
+const SOURCE = "archive-json";
 
 const prisma = new PrismaClient();
 
@@ -30,6 +45,15 @@ async function main() {
     .filter((file) => file.toLowerCase().endsWith(".json"))
     .sort((a, b) => a.localeCompare(b));
 
+  const flags = parseImportFlags();
+  const fingerprint = fingerprintFiles(jsonFiles.map((file) => path.join(dataDir, file)));
+  if (flags.once && (await isAlreadyImported(prisma, SOURCE, fingerprint))) {
+    console.log(
+      `OEM/ECU arşivi (sürüm ${fingerprint.slice(0, 12)}) daha önce aktarılmış; atlandı.`
+    );
+    return;
+  }
+
   const rows: ArchiveRow[] = jsonFiles.flatMap((file) => {
     const filePath = path.join(dataDir, file);
     const raw = fs.readFileSync(filePath, "utf-8");
@@ -39,6 +63,14 @@ async function main() {
 
   let inserted = 0;
   let updated = 0;
+  let skipped = 0;
+
+  // Yalnızca-ekleme modunda mevcut kodlar tek sorguyla alınır.
+  const knownCodes = new Set(
+    (await prisma.catalogPart.findMany({ select: { normalizedCode: true } })).map(
+      (p) => p.normalizedCode
+    )
+  );
 
   for (const row of rows) {
     const normalizedCode = normalizePartCode(row.oemCode);
@@ -50,9 +82,14 @@ async function main() {
       ])
     ).filter(Boolean);
 
-    const existing = await prisma.catalogPart.findFirst({
-      where: { normalizedCode },
-    });
+    if (!flags.overwrite && knownCodes.has(normalizedCode)) {
+      skipped++;
+      continue;
+    }
+
+    const existing = knownCodes.has(normalizedCode)
+      ? await prisma.catalogPart.findFirst({ where: { normalizedCode } })
+      : null;
 
     if (existing) {
       await prisma.catalogPart.update({
@@ -91,13 +128,23 @@ async function main() {
           isFeatured: row.isFeatured ?? false,
         },
       });
+      knownCodes.add(normalizedCode);
       inserted++;
     }
   }
 
+  await markImported(prisma, SOURCE, fingerprint, {
+    files: jsonFiles.length,
+    rows: rows.length,
+    inserted,
+    updated,
+    skipped,
+    overwrite: flags.overwrite,
+  });
+
   const total = await prisma.catalogPart.count();
   console.log(
-    `Gerçek OEM/ECU Arşivi (${jsonFiles.length} dosya, ${rows.length} kayıt) aktarıldı: ${inserted} yeni eklendi, ${updated} güncellendi. Toplam katalog: ${total} parça.`
+    `Gerçek OEM/ECU Arşivi (${jsonFiles.length} dosya, ${rows.length} kayıt) aktarıldı: ${inserted} yeni eklendi, ${updated} güncellendi, ${skipped} mevcut kayda dokunulmadı. Toplam katalog: ${total} parça.`
   );
 }
 
