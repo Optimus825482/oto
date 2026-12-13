@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { LayoutTemplate } from "lucide-react";
 
 type ContentKey =
   | "hero.title"
@@ -97,10 +98,13 @@ export default function PageContentAdminPage() {
   }
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-6 max-w-2xl">
       <div>
-        <h1 className="text-xl font-extrabold text-navy-900">Sayfa İçerikleri</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+          <LayoutTemplate className="w-6 h-6 text-orange-500" />
+          <span>Sayfa İçerikleri</span>
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
           Vitrin metinleri burada düzenlenir; ürün kartları Ürün &amp; Stok
           bölümünden gelir.
         </p>

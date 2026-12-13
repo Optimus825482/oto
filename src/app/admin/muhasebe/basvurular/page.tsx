@@ -141,7 +141,7 @@ export default function SupplierApplicationsPage() {
             <ClipboardList className="w-6 h-6 text-orange-500" />
             <span>Başvurular</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="mt-1 text-sm text-slate-500">
             Yeni tedarikçi başvurularını inceleyin ve onaylayın.
           </p>
         </div>
@@ -176,7 +176,7 @@ export default function SupplierApplicationsPage() {
       <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="px-6 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 bg-slate-50/70">
           <div className="flex items-center gap-2">
-            <span className="text-sm font-bold text-navy-950">
+            <span className="text-sm font-bold text-navy-900">
               Tedarikçi Başvuruları
             </span>
             <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">

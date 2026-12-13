@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { Package } from "lucide-react";
 import { PART_CATEGORIES } from "@/types/domain";
 
 interface StockItem {
@@ -124,10 +125,13 @@ export default function StockPage() {
   );
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-extrabold text-navy-900">Beyin Stoğu</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+          <Package className="w-6 h-6 text-orange-500" />
+          <span>Beyin Stoğu</span>
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
           Elinizdeki parçalar. Adedi 0&apos;dan büyük olanlar sitede &quot;stokta var&quot; görünür;
           fiyat gösterilmez.
         </p>

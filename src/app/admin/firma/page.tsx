@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { Building2 } from "lucide-react";
 import { DEFAULT_COMPANY_INFO, type CompanyInfo } from "@/lib/company-info";
 
 const FIELDS: { key: keyof CompanyInfo; label: string; type?: string; required?: boolean }[] = [
@@ -52,10 +53,13 @@ export default function CompanyPage() {
   }
 
   return (
-    <div className="space-y-5 max-w-2xl">
+    <div className="space-y-6 max-w-2xl">
       <div>
-        <h1 className="text-xl font-extrabold text-navy-900">Firma Bilgileri</h1>
-        <p className="text-sm text-slate-500">
+        <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+          <Building2 className="w-6 h-6 text-orange-500" />
+          <span>Firma Bilgileri</span>
+        </h1>
+        <p className="mt-1 text-sm text-slate-500">
           Sitenin alt kısmında, müşteri mesajlarında ve tedarikçi sevk
           etiketlerinde kullanılır.
         </p>

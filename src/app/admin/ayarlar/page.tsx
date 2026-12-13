@@ -42,9 +42,6 @@ const DEFAULT_INTEGRATIONS: IntegrationSettingsState = {
   vinApiKey: "",
 };
 
-const MAIN_TABS = ["integrations"] as const;
-type MainTab = (typeof MAIN_TABS)[number];
-
 const INTEGRATION_TABS = ["sms", "whatsapp", "cargo", "vin"] as const;
 type IntegrationTab = (typeof INTEGRATION_TABS)[number];
 
@@ -134,7 +131,6 @@ export default function AdminSettingsPage() {
 
   const [userRole, setUserRole] = useState<string | null>(null);
 
-  const [activeMainTab, setActiveMainTab] = useState<MainTab>("integrations");
   const [activeIntegrationTab, setActiveIntegrationTab] =
     useState<IntegrationTab>("sms");
 
@@ -203,70 +199,32 @@ export default function AdminSettingsPage() {
   const isAdmin = userRole === "ADMIN";
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-navy-950">
-            Entegrasyonlar
+          <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+            <Plug className="w-6 h-6 text-orange-500" />
+            <span>Entegrasyonlar</span>
           </h1>
-          <p className="text-sm text-slate-600 mt-1">
+          <p className="mt-1 text-sm text-slate-500">
             SMS, WhatsApp, kargo ve VIN servis bağlantılarını yönetin.
           </p>
         </div>
       </div>
 
-      {/* Top Tabs */}
-      <div
-        role="tablist"
-        aria-label="Ayarlar sekmeleri"
-        className="inline-flex flex-wrap items-center gap-1.5 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-xs"
-        onKeyDown={(e) =>
-          handleTabKeyDown(e, MAIN_TABS, activeMainTab, setActiveMainTab, "admin-tab-")
-        }
-      >
-        <button
-          type="button"
-          role="tab"
-          id="admin-tab-integrations"
-          aria-selected={activeMainTab === "integrations"}
-          aria-controls="admin-tabpanel-integrations"
-          tabIndex={activeMainTab === "integrations" ? 0 : -1}
-          onClick={() => setActiveMainTab("integrations")}
-          className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold cursor-pointer ${
-            activeMainTab === "integrations"
-              ? "bg-navy-950 text-white"
-              : "text-slate-600 hover:bg-slate-100 hover:text-navy-950"
-          }`}
-        >
-          <Plug className="w-4 h-4" />
-          <span>Entegrasyonlar</span>
-        </button>
-      </div>
-
       {/* Panel: Entegrasyonlar */}
-      <div
-        role="tabpanel"
-        id="admin-tabpanel-integrations"
-        aria-labelledby="admin-tab-integrations"
-        hidden={activeMainTab !== "integrations"}
-      >
+      <div>
       {/* Section 2: Integrations */}
       <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
-        <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/70">
-          <div>
-            <h2 className="text-lg font-bold text-navy-950">Entegrasyonlar</h2>
-            <p className="text-xs text-slate-600 mt-0.5">
-              SMS, WhatsApp, kargo ve VIN servis bağlantılarını yönetin.
-            </p>
-          </div>
-          {userRole && !isAdmin && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-medium">
+        {userRole && !isAdmin && (
+          <div className="px-6 py-3 border-b border-amber-200 bg-amber-50">
+            <div className="inline-flex items-center gap-1.5 text-amber-800 text-xs font-medium">
               <ShieldAlert className="w-4 h-4 shrink-0" />
               <span>Ayar değişikliği için ADMIN yetkisi gerekir</span>
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <form onSubmit={handleSaveIntegrations} className="p-6 space-y-6">
           {loadingSettings ? (
@@ -326,7 +284,7 @@ export default function AdminSettingsPage() {
                     <MessageSquare className="w-5 h-5 text-orange-400" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-base text-navy-950">SMS</h3>
+                    <h3 className="text-sm font-bold text-navy-900">SMS</h3>
                     <p className="text-xs text-slate-600 mt-0.5">
                       Netgsm üzerinden bilgilendirme SMS&apos;i gönderimi.
                     </p>
@@ -414,7 +372,7 @@ export default function AdminSettingsPage() {
                     <MessageCircle className="w-5 h-5 text-orange-400" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-base text-navy-950">WhatsApp</h3>
+                    <h3 className="text-sm font-bold text-navy-900">WhatsApp</h3>
                     <p className="text-xs text-slate-600 mt-0.5">
                       WhatsApp bildirim API bağlantısı.
                     </p>
@@ -465,7 +423,7 @@ export default function AdminSettingsPage() {
                     <Truck className="w-5 h-5 text-orange-400" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-base text-navy-950">Kargo</h3>
+                    <h3 className="text-sm font-bold text-navy-900">Kargo</h3>
                     <p className="text-xs text-slate-600 mt-0.5">
                       Kargo firması API bağlantısı.
                     </p>
@@ -525,7 +483,7 @@ export default function AdminSettingsPage() {
                     <ScanLine className="w-5 h-5 text-orange-400" />
                   </div>
                   <div>
-                    <h3 className="font-bold text-base text-navy-950">OEM &amp; Şase (VIN) API</h3>
+                    <h3 className="text-sm font-bold text-navy-900">OEM &amp; Şase (VIN) API</h3>
                     <p className="text-xs text-slate-600 mt-0.5">
                       VIN sorgulama ve OEM parça eşleştirme servisi.
                     </p>

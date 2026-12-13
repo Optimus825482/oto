@@ -10,6 +10,7 @@ import {
   Calculator,
   ExternalLink,
   Inbox,
+  LayoutDashboard,
   MessageSquare,
   PackageCheck,
   Store,
@@ -268,10 +269,11 @@ export default function AdminHomePage() {
       {/* Başlık */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">
-            Kontrol Paneli
+          <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+            <LayoutDashboard className="w-6 h-6 text-orange-500" />
+            <span>Kontrol Paneli</span>
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-500">
             {user
               ? `Hoş geldin ${user.fullName || user.email} · ${
                   ROLE_LABELS[user.role] || user.role
@@ -467,7 +469,7 @@ export default function AdminHomePage() {
 
           {/* Modül kartları */}
           <section>
-            <h2 className="mb-3 text-sm font-bold uppercase tracking-wide text-slate-500">
+            <h2 className="mb-3 text-lg font-bold text-navy-900">
               Modüller
             </h2>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">

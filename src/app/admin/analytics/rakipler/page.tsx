@@ -486,15 +486,16 @@ export default function AdminCompetitorsPage() {
   }
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-navy-950 inline-flex items-center gap-2.5">
-            <Building2 className="w-7 h-7 text-orange-500" />
-            Rakip Takip
+          <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+            <Building2 className="w-6 h-6 text-orange-500" />
+            <span>Rakip Takip</span>
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Rakip ana sayfalarının başlık, meta ve sıralama değişimlerini izleyin.
+          <p className="mt-1 text-sm text-slate-500">
+            Rakip ana sayfalarının başlık, meta ve sıralama değişimlerini
+            izleyin.
           </p>
         </div>
         <div className="flex items-center gap-2.5">
@@ -539,7 +540,7 @@ export default function AdminCompetitorsPage() {
         className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden"
       >
         <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/70">
-          <h2 className="text-lg font-bold text-navy-950 inline-flex items-center gap-2">
+          <h2 className="text-lg font-bold text-navy-900 inline-flex items-center gap-2">
             <Plus className="w-5 h-5 text-orange-500" />
             Rakip Ekle
           </h2>
@@ -665,7 +666,7 @@ export default function AdminCompetitorsPage() {
       <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
         <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-bold text-navy-950 inline-flex items-center gap-2">
+            <h2 className="text-lg font-bold text-navy-900 inline-flex items-center gap-2">
               <TrendingUp className="w-5 h-5 text-orange-500" />
               Takip Listesi
             </h2>

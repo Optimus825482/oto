@@ -5,21 +5,24 @@ import { useRouter } from "next/navigation";
 import { Command } from "cmdk";
 import { Sheet } from "@/components/ui/Sheet";
 import {
-  Activity,
   BarChart3,
   Building2,
   Calculator,
+  ClipboardList,
   Contact,
   Database,
   ExternalLink,
   FileText,
+  Flame,
   FlaskConical,
+  Inbox,
   LayoutDashboard,
   LayoutTemplate,
   PackageCheck,
+  Plug,
   ReceiptText,
   Search,
-  Settings,
+  Sparkles,
   Store,
 } from "lucide-react";
 
@@ -28,7 +31,7 @@ const ITEMS = [
     group: "Modüller",
     items: [
       { label: "Kontrol Paneli", href: "/admin", icon: LayoutDashboard },
-      { label: "Talepler", href: "/admin/talepler", icon: Activity },
+      { label: "Talepler", href: "/admin/talepler", icon: Inbox },
       { label: "Siparişler", href: "/admin/siparisler", icon: PackageCheck },
       { label: "Test Lab", href: "/admin/test-lab", icon: FlaskConical },
       { label: "Tedarikçiler", href: "/admin/tedarikciler", icon: Building2 },
@@ -64,16 +67,21 @@ const ITEMS = [
         href: "/admin/muhasebe/e-fatura",
         icon: FileText,
       },
+      {
+        label: "Başvurular",
+        href: "/admin/muhasebe/basvurular",
+        icon: ClipboardList,
+      },
     ],
   },
   {
     group: "Analytics & SEO",
     items: [
-      { label: "Analytics Genel Bakış", href: "/admin/analytics", icon: BarChart3 },
+      { label: "Genel Bakış", href: "/admin/analytics", icon: BarChart3 },
       {
         label: "Isı Haritası",
         href: "/admin/analytics/isi-haritasi",
-        icon: Activity,
+        icon: Flame,
       },
       { label: "Rakip Takip", href: "/admin/analytics/rakipler", icon: Building2 },
       {
@@ -84,9 +92,10 @@ const ITEMS = [
     ],
   },
   {
-    group: "Ayarlar",
+    group: "Sistem",
     items: [
-      { label: "Sistem Ayarları", href: "/admin/ayarlar", icon: Settings },
+      { label: "Entegrasyonlar", href: "/admin/ayarlar", icon: Plug },
+      { label: "Ek Hizmetler", href: "/admin/ek-hizmetler", icon: Sparkles },
       { label: "Firma Bilgileri", href: "/admin/firma", icon: Contact },
     ],
   },

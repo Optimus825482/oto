@@ -252,9 +252,9 @@ export default function AccountingPage() {
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
             <Calculator className="w-6 h-6 text-orange-500" />
-            <span>Ön Muhasebe</span>
+            <span>Muhasebe Özeti</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="mt-1 text-sm text-slate-500">
             Tedarikçi carileri, hakediş ödemeleri ve e-fatura takibi.
           </p>
         </div>
@@ -743,7 +743,7 @@ export default function AccountingPage() {
               )}
 
               <section>
-                <h2 className="text-sm font-extrabold text-navy-900 mb-2">
+                <h2 className="text-lg font-bold text-navy-900 mb-2">
                   Bekleyen E-Faturalar
                 </h2>
 
@@ -882,7 +882,7 @@ export default function AccountingPage() {
               </section>
 
               <section>
-                <h2 className="text-sm font-extrabold text-navy-900 mb-2">
+                <h2 className="text-lg font-bold text-navy-900 mb-2">
                   Kesilmiş E-Faturalar
                 </h2>
 

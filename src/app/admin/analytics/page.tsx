@@ -223,7 +223,7 @@ function RankTable({
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-      <h3 className="text-sm font-bold text-navy-950">{title}</h3>
+      <h3 className="text-sm font-bold text-navy-900">{title}</h3>
       {rows.length === 0 ? (
         <p className="mt-3 text-xs text-slate-500">{emptyText}</p>
       ) : (
@@ -475,15 +475,15 @@ export default function AdminAnalyticsPage() {
   const toolsDisabled = toolsLoading || toolsSaving || !tools;
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-navy-950 inline-flex items-center gap-2.5">
-            <BarChart3 className="w-7 h-7 text-orange-500" />
-            Analytics &amp; SEO
+          <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+            <BarChart3 className="w-6 h-6 text-orange-500" />
+            <span>Genel Bakış</span>
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            Dönüşüm sayaçları, arama motoru meta etiketleri ve izleme kodları.
+          <p className="mt-1 text-sm text-slate-500">
+            Ziyaretçi ilgisi, huni ve SEO performansına genel bakış.
           </p>
         </div>
         <button
@@ -552,7 +552,7 @@ export default function AdminAnalyticsPage() {
         >
           <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <h2 className="text-lg font-bold text-navy-950">SEO Ayarları</h2>
+              <h2 className="text-lg font-bold text-navy-900">SEO Ayarları</h2>
               <p className="text-xs text-slate-600 mt-0.5">
                 Meta etiketleri ve arama motoru doğrulama bilgileri.
               </p>
@@ -750,7 +750,7 @@ export default function AdminAnalyticsPage() {
 
         <aside className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
           <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/70">
-            <h2 className="text-lg font-bold text-navy-950 inline-flex items-center gap-2">
+            <h2 className="text-lg font-bold text-navy-900 inline-flex items-center gap-2">
               <ListChecks className="w-5 h-5 text-orange-500" />
               Kontrol Listesi
             </h2>
@@ -835,7 +835,7 @@ export default function AdminAnalyticsPage() {
       <section className="space-y-5">
         <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
           <div>
-            <h2 className="text-xl font-bold text-navy-950 inline-flex items-center gap-2">
+            <h2 className="text-lg font-bold text-navy-900 inline-flex items-center gap-2">
               <Flame className="w-5 h-5 text-orange-500" />
               Ziyaretçi İlgi Analizi
             </h2>
@@ -935,7 +935,7 @@ export default function AdminAnalyticsPage() {
             <div className="grid grid-cols-1 xl:grid-cols-3 gap-6 items-start">
               <div className="xl:col-span-2 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 bg-slate-50/70 px-5 py-4">
-                  <h3 className="text-sm font-bold text-navy-950">
+                  <h3 className="text-sm font-bold text-navy-900">
                     Günlük Etkileşim
                   </h3>
                   <div className="flex flex-wrap items-center gap-3 text-[11px] font-medium text-slate-600">
@@ -1000,7 +1000,7 @@ export default function AdminAnalyticsPage() {
 
               <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
                 <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-4">
-                  <h3 className="text-sm font-bold text-navy-950">
+                  <h3 className="text-sm font-bold text-navy-900">
                     Dönüşüm Hunisi
                   </h3>
                   <p className="mt-0.5 text-xs text-slate-600">
@@ -1078,7 +1078,7 @@ export default function AdminAnalyticsPage() {
 
       <section className="space-y-5">
         <div>
-          <h2 className="text-xl font-bold text-navy-950 inline-flex items-center gap-2">
+          <h2 className="text-lg font-bold text-navy-900 inline-flex items-center gap-2">
             <PlugZap className="w-5 h-5 text-orange-500" />
             Araç Entegrasyonları
           </h2>
@@ -1093,7 +1093,7 @@ export default function AdminAnalyticsPage() {
         >
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-slate-200 bg-slate-50/70 px-6 py-5">
             <div>
-              <h3 className="text-lg font-bold text-navy-950">
+              <h3 className="text-sm font-bold text-navy-900">
                 Entegrasyon Ayarları
               </h3>
               <p className="mt-0.5 text-xs text-slate-600">

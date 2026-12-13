@@ -583,8 +583,8 @@ export default function AdminProductsPage() {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
-            <Store className="w-6 h-6 text-orange-600" />
-            <span>Ürün Kataloğu</span>
+            <Store className="w-6 h-6 text-orange-500" />
+            <span>Ürün &amp; Stok</span>
           </h1>
           <p className="mt-1 text-sm text-slate-500">
             Sitede vitrine çıkan ürünler buradan eklenir ve yönetilir. Yalnız

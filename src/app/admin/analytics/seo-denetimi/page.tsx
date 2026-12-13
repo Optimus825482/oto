@@ -145,14 +145,14 @@ export default function SeoAuditPage() {
   }, [result]);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-2xl sm:text-3xl font-bold text-navy-950 inline-flex items-center gap-2.5">
-            <Gauge className="w-7 h-7 text-orange-500" />
-            SEO Denetimi
+          <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+            <Gauge className="w-6 h-6 text-orange-500" />
+            <span>SEO Denetimi</span>
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-500">
             Site içi sayfaları başlık, meta açıklama, canonical ve yapısal veri
             açısından tarar; mobil PageSpeed metriklerini gösterir.
           </p>
@@ -213,7 +213,7 @@ export default function SeoAuditPage() {
       {!loading && !result && !error && (
         <div className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-14 text-center">
           <Gauge className="w-10 h-10 text-slate-300 mx-auto" />
-          <h2 className="mt-4 text-lg font-bold text-navy-950">
+          <h2 className="mt-4 text-lg font-bold text-navy-900">
             Henüz denetim yapılmadı
           </h2>
           <p className="mt-1 text-sm text-slate-600 max-w-md mx-auto">
@@ -229,7 +229,7 @@ export default function SeoAuditPage() {
             <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-xs flex flex-col">
               <div className="flex items-center justify-between gap-3">
                 <div>
-                  <h2 className="text-lg font-bold text-navy-950">SEO Skoru</h2>
+                  <h2 className="text-lg font-bold text-navy-900">SEO Skoru</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {result.passedChecks}/{result.totalChecks} kontrol geçti
                   </p>
@@ -288,7 +288,7 @@ export default function SeoAuditPage() {
 
             <section className="lg:col-span-2 rounded-2xl border border-slate-200 bg-white p-6 shadow-xs">
               <div className="flex items-center justify-between gap-3">
-                <h2 className="text-lg font-bold text-navy-950 inline-flex items-center gap-2">
+                <h2 className="text-lg font-bold text-navy-900 inline-flex items-center gap-2">
                   <Smartphone className="w-5 h-5 text-orange-500" />
                   PageSpeed (Mobil)
                 </h2>
@@ -311,7 +311,7 @@ export default function SeoAuditPage() {
                         href="/admin/analytics"
                         className="font-bold underline underline-offset-2 hover:text-amber-950"
                       >
-                        Analytics &amp; SEO sayfasına git
+                        Genel Bakış sayfasına git
                       </Link>
                     </p>
                   </div>
@@ -369,7 +369,7 @@ export default function SeoAuditPage() {
           <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/70 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
               <div>
-                <h2 className="text-lg font-bold text-navy-950">
+                <h2 className="text-lg font-bold text-navy-900">
                   Sayfa Bazlı Kontroller
                 </h2>
                 <p className="text-xs text-slate-600 mt-0.5">
@@ -470,7 +470,7 @@ export default function SeoAuditPage() {
 
           <section className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="px-6 py-5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-3">
-              <h2 className="text-lg font-bold text-navy-950 inline-flex items-center gap-2">
+              <h2 className="text-lg font-bold text-navy-900 inline-flex items-center gap-2">
                 <LayoutList className="w-5 h-5 text-orange-500" />
                 Başarısız Maddeler
               </h2>

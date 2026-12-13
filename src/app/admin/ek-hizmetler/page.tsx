@@ -44,7 +44,7 @@ export default function ExtraServicesPage() {
           <Sparkles className="w-6 h-6 text-orange-500" />
           <span>Ek Hizmetler</span>
         </h1>
-        <p className="text-sm text-slate-500 mt-1">
+        <p className="mt-1 text-sm text-slate-500">
           Talep formuna yansıyan, müşteriye duyurulan ve fiyatlandırılan özel
           hizmetler.
         </p>

@@ -124,8 +124,9 @@ export default function EInvoicePage() {
             <FileText className="w-6 h-6 text-orange-500" />
             <span>E-Fatura</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
-            Faturası kesilmemiş siparişler için e-fatura oluşturun.
+          <p className="mt-1 text-sm text-slate-500">
+            Faturası kesilmemiş siparişler için e-fatura oluşturun ve kesilen
+            faturaları takip edin.
           </p>
         </div>
 
@@ -265,7 +266,7 @@ export default function EInvoicePage() {
           <section aria-labelledby="pending-invoices-title">
             <h2
               id="pending-invoices-title"
-              className="text-sm font-extrabold text-navy-900 mb-2"
+              className="text-lg font-bold text-navy-900 mb-2"
             >
               Fatura Bekleyen Siparişler
             </h2>
@@ -348,7 +349,7 @@ export default function EInvoicePage() {
           <section aria-labelledby="issued-invoices-title">
             <h2
               id="issued-invoices-title"
-              className="text-sm font-extrabold text-navy-900 mb-2"
+              className="text-lg font-bold text-navy-900 mb-2"
             >
               Kesilmiş Faturalar
             </h2>

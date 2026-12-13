@@ -114,11 +114,11 @@ export default function AdminAnalyticsHeatmapPage() {
             <ArrowLeft className="w-3.5 h-3.5" />
             Analytics &amp; SEO
           </Link>
-          <h1 className="mt-1 text-2xl sm:text-3xl font-bold text-navy-950 inline-flex items-center gap-2.5">
-            <Flame className="w-7 h-7 text-orange-500" />
-            Tıklama Isı Haritası
+          <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+            <Flame className="w-6 h-6 text-orange-500" />
+            <span>Tıklama Isı Haritası</span>
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-slate-500">
             Ziyaretçilerin sayfada en çok tıkladığı bölgeleri gösterir.
           </p>
         </div>
@@ -223,7 +223,7 @@ export default function AdminAnalyticsHeatmapPage() {
           <div className="xl:col-span-2 rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-200 bg-slate-50/70 px-5 py-4">
               <div>
-                <h2 className="text-sm font-bold text-navy-950">
+                <h2 className="text-sm font-bold text-navy-900">
                   Tıklama Yoğunluğu
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-600">
@@ -271,7 +271,7 @@ export default function AdminAnalyticsHeatmapPage() {
 
           <div className="rounded-2xl border border-slate-200 bg-white shadow-xs overflow-hidden">
             <div className="border-b border-slate-200 bg-slate-50/70 px-5 py-4">
-              <h2 className="text-sm font-bold text-navy-950">
+              <h2 className="text-sm font-bold text-navy-900">
                 En Çok Tıklanan Öğeler
               </h2>
               <p className="mt-0.5 text-xs text-slate-600">

@@ -417,7 +417,7 @@ export default function ExpensesPage() {
             <Receipt className="w-6 h-6 text-orange-500" />
             <span>Giderler</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="mt-1 text-sm text-slate-500">
             Operasyonel giderler, ödeme durumları ve tedarikçi bazlı takip.
           </p>
         </div>

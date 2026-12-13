@@ -141,7 +141,7 @@ export default function SupplierManagementPage() {
             <Building2 className="w-6 h-6 text-orange-500" />
             <span>Tedarikçi Yönetimi</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="mt-1 text-sm text-slate-500">
             Tedarikçi tanımlarını ve sistem giriş hesaplarını yönetin.
           </p>
         </div>

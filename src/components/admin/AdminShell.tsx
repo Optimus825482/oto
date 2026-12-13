@@ -11,7 +11,6 @@ import { AdminPreferences } from "@/components/admin/AdminPreferences";
 import { Toaster } from "sonner";
 import { motion, useReducedMotion } from "motion/react";
 import {
-  Activity,
   BarChart3,
   Building2,
   Calculator,
@@ -21,7 +20,9 @@ import {
   Database,
   ExternalLink,
   FileText,
+  Flame,
   FlaskConical,
+  Inbox,
   LayoutDashboard,
   LayoutTemplate,
   LogOut,
@@ -92,7 +93,7 @@ const NAV_GROUPS: {
   {
     label: "TALEP & TEDARİK",
     items: [
-      { href: "/admin/talepler", label: "Talepler", icon: Activity },
+      { href: "/admin/talepler", label: "Talepler", icon: Inbox },
       { href: "/admin/siparisler", label: "Siparişler", icon: PackageCheck },
       { href: "/admin/test-lab", label: "Test Lab", icon: FlaskConical },
       { href: "/admin/tedarikciler", label: "Tedarikçiler", icon: Building2 },
@@ -141,7 +142,7 @@ const NAV_GROUPS: {
       {
         href: "/admin/analytics/isi-haritasi",
         label: "Isı Haritası",
-        icon: Activity,
+        icon: Flame,
       },
       {
         href: "/admin/analytics/rakipler",

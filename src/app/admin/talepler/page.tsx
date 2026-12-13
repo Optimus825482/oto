@@ -577,10 +577,11 @@ export default function AdminDashboardPage() {
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-navy-900">
-            Talepler
+          <h1 className="text-2xl font-extrabold text-navy-900 flex items-center gap-2.5">
+            <Inbox className="w-6 h-6 text-orange-500" />
+            <span>Talepler</span>
           </h1>
-          <p className="text-sm text-slate-500 mt-1">
+          <p className="mt-1 text-sm text-slate-500">
             Talebi açın, tedarikçilere sorun veya fiyat gönderin.
           </p>
         </div>
