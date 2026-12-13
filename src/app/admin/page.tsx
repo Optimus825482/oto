@@ -221,6 +221,7 @@ export default function AdminHomePage() {
       desc: "Vitrin ürünleri, stok kayıtları, parça arşivi ve sayfa metinleri.",
       links: [
         { href: "/admin/urunler", label: "Ürün & Stok" },
+        { href: "/admin/stok", label: "Beyin Stoğu" },
         { href: "/admin/arsiv", label: "Parça Arşivi" },
         { href: "/admin/icerik/sayfalar", label: "Sayfa İçerikleri" },
       ],

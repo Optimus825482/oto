@@ -18,6 +18,7 @@ import {
   Inbox,
   LayoutDashboard,
   LayoutTemplate,
+  Package,
   PackageCheck,
   Plug,
   ReceiptText,
@@ -36,6 +37,7 @@ const ITEMS = [
       { label: "Test Lab", href: "/admin/test-lab", icon: FlaskConical },
       { label: "Tedarikçiler", href: "/admin/tedarikciler", icon: Building2 },
       { label: "Ürün & Stok", href: "/admin/urunler", icon: Store },
+      { label: "Beyin Stoğu", href: "/admin/stok", icon: Package },
       { label: "Parça Arşivi", href: "/admin/arsiv", icon: Database },
       {
         label: "Sayfa İçerikleri",

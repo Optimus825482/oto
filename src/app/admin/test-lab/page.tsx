@@ -257,6 +257,10 @@ export default function TestLabPage() {
             <FlaskConical className="w-6 h-6 text-orange-500" />
             <span>Test Lab</span>
           </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Sipariş edilen cihazların tezgâh testi ve kalite kontrol sonuçları
+            burada kaydedilir.
+          </p>
         </div>
         <button
           type="button"

@@ -27,6 +27,7 @@ import {
   LayoutTemplate,
   LogOut,
   Menu,
+  Package,
   PackageCheck,
   Plug,
   ReceiptText,
@@ -82,6 +83,7 @@ const NAV_GROUPS: {
     label: "İÇERİK YÖNETİMİ",
     items: [
       { href: "/admin/urunler", label: "Ürün & Stok", icon: Store },
+      { href: "/admin/stok", label: "Beyin Stoğu", icon: Package },
       { href: "/admin/arsiv", label: "Parça Arşivi", icon: Database },
       {
         href: "/admin/icerik/sayfalar",

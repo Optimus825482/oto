@@ -214,6 +214,10 @@ export default function AdminOrdersPage() {
             <PackageCheck className="w-6 h-6 text-orange-500" />
             <span>Siparişler</span>
           </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Tedarikçi siparişleri, müşteri ödemeleri ve teslimat durumları
+            buradan takip edilir.
+          </p>
         </div>
 
         <button

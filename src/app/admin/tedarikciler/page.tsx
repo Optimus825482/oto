@@ -426,6 +426,10 @@ export default function SuppliersAndCatalogPage() {
             <Building2 className="w-6 h-6 text-orange-500" />
             <span>Tedarikçiler</span>
           </h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Onaylı tedarikçiler ve OEM parça kataloğu buradan yönetilir; toplu
+            CSV/JSON içe aktarma desteklenir.
+          </p>
         </div>
 
         <button
@@ -506,7 +510,7 @@ export default function SuppliersAndCatalogPage() {
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h2 className="text-base font-bold text-navy-900">
+                            <h2 className="text-sm font-bold text-navy-900">
                               {sup.companyName}
                             </h2>
                             <span
@@ -633,7 +637,7 @@ export default function SuppliersAndCatalogPage() {
           >
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-navy-900 flex items-center gap-2">
+                <h2 className="text-sm font-bold text-navy-900 flex items-center gap-2">
                   <FileSpreadsheet className="w-4 h-4 text-orange-500" />
                   <span>Toplu CSV / Excel (CSV) veya JSON İçe Aktar</span>
                 </h2>
@@ -734,7 +738,7 @@ export default function SuppliersAndCatalogPage() {
             className="bg-white rounded-2xl border border-slate-200 p-5 shadow-xs space-y-4"
           >
             <div className="flex items-center justify-between">
-              <h2 className="text-base font-bold text-navy-900 flex items-center gap-2">
+              <h2 className="text-sm font-bold text-navy-900 flex items-center gap-2">
                 <Plus className="w-4 h-4 text-orange-500" />
                 <span>Yeni OEM / Parça Ekle</span>
               </h2>
