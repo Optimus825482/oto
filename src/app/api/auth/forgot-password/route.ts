@@ -101,7 +101,8 @@ async function issueResetCode(
 
   const sms = await sendSms(
     user.phone,
-    `OtoBeyinPazari şifre sıfırlama kodunuz: ${code}. Kod 15 dakika geçerlidir. Bu isteği siz yapmadıysanız dikkate almayın.`
+    `OtoBeyinPazari şifre sıfırlama kodunuz: ${code}. Kod 15 dakika geçerlidir. Bu isteği siz yapmadıysanız dikkate almayın.`,
+    { otp: true }
   );
   // Kod içeren mesaj log'a yazılmaz.
   await prisma.notificationLog

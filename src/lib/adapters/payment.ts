@@ -19,6 +19,8 @@ export interface CheckoutInput {
     address: string;
     city: string;
     ip: string;
+    /** 11 haneli TCKN (varsa). Yoksa IYZICO_DEFAULT_IDENTITY kullanılır. */
+    identityNumber?: string;
   };
   callbackUrl: string;
 }
@@ -112,28 +114,26 @@ const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
  * Direkt API:    iyziEventType + paymentId + paymentConversationId + status
  */
 export function iyzicoWebhookSignatures(secretKey: string, p: IyzicoWebhookPayload) {
-  const candidates: string[] = [];
+  // iyzico dokümanı mesajın başına secretKey eklenmesini söyler:
+  // HMAC(key=secretKey, secretKey + iyziEventType + ...). Eski/alternatif
+  // dokümanlarda önek yoktur; ikisi de secretKey bilmeden üretilemeyeceği için
+  // her iki biçim de kabul edilir.
+  const messages: string[] = [];
   if (p.token !== undefined || p.iyziPaymentId !== undefined) {
-    candidates.push(
-      hmac(
-        secretKey,
-        str(p.iyziEventType) +
-          str(p.iyziPaymentId) +
-          str(p.token) +
-          str(p.paymentConversationId) +
-          str(p.status)
-      )
+    messages.push(
+      str(p.iyziEventType) +
+        str(p.iyziPaymentId) +
+        str(p.token) +
+        str(p.paymentConversationId) +
+        str(p.status)
     );
   }
   if (p.paymentId !== undefined) {
-    candidates.push(
-      hmac(
-        secretKey,
-        str(p.iyziEventType) + str(p.paymentId) + str(p.paymentConversationId) + str(p.status)
-      )
+    messages.push(
+      str(p.iyziEventType) + str(p.paymentId) + str(p.paymentConversationId) + str(p.status)
     );
   }
-  return candidates;
+  return messages.flatMap((m) => [hmac(secretKey, secretKey + m), hmac(secretKey, m)]);
 }
 
 export function verifyIyzicoWebhookSignature(
@@ -176,6 +176,11 @@ interface IyziResponse {
 
 function iyzicoProvider(apiKey: string, secretKey: string): PaymentProvider {
   const baseUrl = process.env.IYZICO_BASE_URL || "https://sandbox-api.iyzipay.com";
+  if (process.env.NODE_ENV === "production" && /sandbox/i.test(baseUrl)) {
+    console.warn(
+      "[IYZICO] Production'da sandbox adresi kullanılıyor; canlı için IYZICO_BASE_URL=https://api.iyzipay.com olmalı."
+    );
+  }
 
   async function call(path: string, payload: unknown): Promise<IyziResponse> {
     const body = JSON.stringify(payload);
@@ -220,7 +225,10 @@ function iyzicoProvider(apiKey: string, secretKey: string): PaymentProvider {
           surname: rest.join(" ") || first,
           // TC kimlik no toplamıyoruz; iyzico zorunlu alan için yer tutucu gönderilir.
           // Canlıya geçmeden iyzico ile teyit edilmeli; IYZICO_DEFAULT_IDENTITY ile ezilebilir.
-          identityNumber: process.env.IYZICO_DEFAULT_IDENTITY?.trim() || "11111111111",
+          identityNumber:
+            buyer.identityNumber && /^[1-9]\d{10}$/.test(buyer.identityNumber)
+              ? buyer.identityNumber
+              : process.env.IYZICO_DEFAULT_IDENTITY?.trim() || "11111111111",
           email: buyer.email,
           gsmNumber: buyer.phone,
           registrationAddress: buyer.address,

@@ -1,5 +1,6 @@
 import type { InvoiceType, Prisma } from "@prisma/client";
 import { roundMoney } from "@/lib/money";
+import { createNilveraProvider, createParasutProvider } from "@/lib/adapters/einvoice-providers";
 
 /**
  * E-fatura / e-arşiv adaptörü.
@@ -363,6 +364,50 @@ export function resolveEInvoiceProvider(
       provider: createSandboxEInvoiceProvider(),
       warning:
         "E-fatura entegratörü yapılandırılmadı (EINVOICE_PROVIDER=sandbox). Fatura TASLAK olarak kaydedildi, GİB'e iletilmedi.",
+    };
+  }
+  const missingEnv = (vars: string[], label: string): ResolvedEInvoiceProvider => {
+    console.warn(`[E-FATURA] ${label} seçili ancak ${vars.join("/")} eksik; sandbox kullanılıyor.`);
+    return {
+      provider: createSandboxEInvoiceProvider(),
+      warning: `E-fatura entegratörü ${label} seçili ancak ${vars.join(", ")} eksik. Fatura TASLAK olarak kaydedildi, GİB'e iletilmedi.`,
+    };
+  };
+  if (name === "nilvera") {
+    if (!apiKey) return missingEnv(["EINVOICE_API_KEY"], "Nilvera");
+    return {
+      provider: createNilveraProvider({
+        apiKey,
+        baseUrl: apiUrl || "https://api.nilvera.com",
+        sellerCity: env.EINVOICE_SELLER_CITY,
+        sellerDistrict: env.EINVOICE_SELLER_DISTRICT,
+        siteUrl: env.NEXT_PUBLIC_SITE_URL,
+        fetchImpl,
+      }),
+      warning: null,
+    };
+  }
+  if (name === "parasut") {
+    const v = {
+      clientId: (env.PARASUT_CLIENT_ID || "").trim(),
+      clientSecret: (env.PARASUT_CLIENT_SECRET || "").trim(),
+      username: (env.PARASUT_USERNAME || "").trim(),
+      password: (env.PARASUT_PASSWORD || "").trim(),
+      companyId: (env.PARASUT_COMPANY_ID || "").trim(),
+    };
+    const missing = Object.entries({
+      PARASUT_CLIENT_ID: v.clientId,
+      PARASUT_CLIENT_SECRET: v.clientSecret,
+      PARASUT_USERNAME: v.username,
+      PARASUT_PASSWORD: v.password,
+      PARASUT_COMPANY_ID: v.companyId,
+    })
+      .filter(([, val]) => !val)
+      .map(([k]) => k);
+    if (missing.length) return missingEnv(missing, "Paraşüt");
+    return {
+      provider: createParasutProvider({ ...v, baseUrl: apiUrl || undefined, siteUrl: env.NEXT_PUBLIC_SITE_URL, fetchImpl }),
+      warning: null,
     };
   }
   if (!apiUrl || !apiKey) {

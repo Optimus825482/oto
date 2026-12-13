@@ -256,3 +256,57 @@ describe("issueInvoiceInTransaction", () => {
     ).rejects.toBeInstanceOf(EInvoiceConflictError);
   });
 });
+
+import { createNilveraProvider, createParasutProvider, deterministicUuid } from "@/lib/adapters/einvoice-providers";
+
+const baseDraft = {
+  invoiceNo: "OBP2026000000001",
+  invoiceType: "INDIVIDUAL",
+  profile: "EARSIV",
+  issueDate: "2026-12-13T10:00:00.000Z",
+  orderNo: "S-1",
+  currency: "TRY",
+  seller: { legalTitle: "Test Ltd", taxOffice: "Kadıköy", taxNumber: "1234567890", address: "Adres 1 İstanbul", phone: "", email: "" },
+  buyer: { name: "Ali Veli", isCorporate: false, taxNumber: null, taxOffice: null, address: "Adres", phone: null, email: null },
+  lines: [{ description: "Ürün", quantity: 1, unitPrice: 100, kdvRate: 20, kdvAmount: 20, lineTotal: 120 }],
+  kdvRate: 20, subtotal: 100, kdvAmount: 20, totalAmount: 120,
+} as never;
+
+describe("nilvera / parasut adapters", () => {
+  it("deterministic UUID is stable and valid", () => {
+    expect(deterministicUuid("a")).toBe(deterministicUuid("a"));
+    expect(deterministicUuid("a")).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-5[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  });
+  it("nilvera sends e-Arşiv and treats 409 as already sent", async () => {
+    const calls: string[] = [];
+    const f = (async (url: string) => {
+      calls.push(url);
+      return new Response(JSON.stringify({ UUID: "u", InvoiceNumber: "OBP2026000000001" }), { status: 200 });
+    }) as unknown as typeof fetch;
+    const p = createNilveraProvider({ apiKey: "k", baseUrl: "https://apitest.nilvera.com", fetchImpl: f });
+    const r = await p.issue(baseDraft);
+    expect(calls[0]).toBe("https://apitest.nilvera.com/earchive/Send/Model");
+    expect(r.providerRef).toBe("u");
+    const f409 = (async () => new Response("{}", { status: 409 })) as unknown as typeof fetch;
+    const r2 = await createNilveraProvider({ apiKey: "k", baseUrl: "https://x", fetchImpl: f409 }).issue(baseDraft);
+    expect(r2.providerRef).toBe(deterministicUuid("OBP2026000000001"));
+  });
+  it("parasut runs contact→invoice→e_archive→job", async () => {
+    const seen: string[] = [];
+    const f = (async (url: string, init?: RequestInit) => {
+      seen.push(`${init?.method ?? "GET"} ${url.replace("https://api.parasut.com", "")}`);
+      if (url.endsWith("/oauth/token")) return new Response(JSON.stringify({ access_token: "t", expires_in: 7200 }));
+      if (url.endsWith("/contacts")) return new Response(JSON.stringify({ data: { id: "1" } }), { status: 201 });
+      if (url.endsWith("/sales_invoices")) return new Response(JSON.stringify({ data: { id: "2" } }), { status: 201 });
+      if (url.endsWith("/e_archives")) return new Response(JSON.stringify({ data: { id: "job1" } }), { status: 201 });
+      if (url.includes("/trackable_jobs/")) return new Response(JSON.stringify({ data: { attributes: { status: "done" } } }));
+      if (url.includes("include=active_e_document")) return new Response(JSON.stringify({ data: { relationships: { active_e_document: { data: { id: "9" } } } } }));
+      return new Response(JSON.stringify({ data: { attributes: { invoice_number: "GIB2026000000007" } } }));
+    }) as unknown as typeof fetch;
+    const p = createParasutProvider({ clientId: "a", clientSecret: "b", username: "c", password: "d", companyId: "5", fetchImpl: f, pollMs: 1 });
+    const r = await p.issue(baseDraft);
+    expect(r.invoiceNo).toBe("GIB2026000000007");
+    expect(r.providerRef).toBe("sales_invoices:2");
+    expect(seen.some((s) => s.startsWith("POST /v4/5/e_archives"))).toBe(true);
+  });
+});

@@ -51,7 +51,8 @@ export async function POST(req: Request) {
   // SANDBOX modunda sms adaptörü mesajı (kodu) sunucu loguna yazar.
   const result = await sendSms(
     phone,
-    `OtoBeyinPazari doğrulama kodunuz: ${code}. Kod 5 dakika geçerlidir, kimseyle paylaşmayın.`
+    `OtoBeyinPazari doğrulama kodunuz: ${code}. Kod 5 dakika geçerlidir, kimseyle paylaşmayın.`,
+    { otp: true }
   );
   if (result.status === "FAILED") {
     return NextResponse.json(
