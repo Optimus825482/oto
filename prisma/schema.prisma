@@ -469,23 +469,6 @@ model B2BApplication {
   createdAt        DateTime @default(now())
 }
 
-// DEPRECATED: Beyin stoğu artık Product içinde tutulur (oemCode + normalizedCode + stockQty).
-// Veri 9_zz_merge_stock_into_product migrasyonuyla Product'a taşındı; tablo yedek olarak kalır.
-model StockItem {
-  id             String       @id @default(cuid())
-  oemCode        String
-  normalizedCode String
-  brand          String
-  category       PartCategory @default(ECU)
-  quantity       Int          @default(1)
-  condition      String       @default("İkinci El — Test Garantili")
-  notes          String?
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
-
-  @@index([normalizedCode])
-}
-
 // Vitrinde satışa sunulan ürün kataloğu (admin panelinden yönetilir).
 // Parça Arşivi (CatalogPart) yalnızca OEM/şase arama referansıdır; ürün değildir.
 model Product {
