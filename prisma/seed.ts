@@ -469,6 +469,7 @@ async function main() {
         data: {
           ...product,
           comparePrice: product.comparePrice ?? null,
+          normalizedCode: product.oemCode ? normalizePartCode(product.oemCode) : null,
           slug: `${slugBase}-${Math.floor(Math.random() * 10000)}`,
         },
       });

@@ -5,7 +5,7 @@ const { mockPrisma } = vi.hoisted(() => {
     payment: { updateMany: vi.fn(), update: vi.fn() },
     inquiry: { findUniqueOrThrow: vi.fn(), update: vi.fn() },
     order: { create: vi.fn() },
-    stockItem: { findFirst: vi.fn(), updateMany: vi.fn() },
+    product: { findFirst: vi.fn(), updateMany: vi.fn() },
     $transaction: vi.fn(),
   };
   return { mockPrisma };
@@ -63,7 +63,7 @@ describe("completePayment", () => {
     expect(db.inquiry.update).toHaveBeenCalledWith(
       expect.objectContaining({ data: { status: "PAID" } })
     );
-    expect(db.stockItem.updateMany).not.toHaveBeenCalled();
+    expect(db.product.updateMany).not.toHaveBeenCalled();
   });
 
   it("aynı ödeme ikinci kez gelirse (claim 0) hiçbir şey yapmaz", async () => {
@@ -84,28 +84,28 @@ describe("completePayment", () => {
   });
 
   it("stok satışı: adet bir düşer", async () => {
-    db.stockItem.findFirst.mockResolvedValue({ id: "S-1" });
-    db.stockItem.updateMany.mockResolvedValue({ count: 1 });
+    db.product.findFirst.mockResolvedValue({ id: "S-1" });
+    db.product.updateMany.mockResolvedValue({ count: 1 });
     await completePayment(
       makePayment({ detailsJson: { ...details, supplierId: null } }),
       "IYZ-3"
     );
-    expect(db.stockItem.updateMany).toHaveBeenCalledWith({
-      where: { id: "S-1", quantity: { gt: 0 } },
-      data: { quantity: { decrement: 1 } },
+    expect(db.product.updateMany).toHaveBeenCalledWith({
+      where: { id: "S-1", stockQty: { gt: 0 } },
+      data: { stockQty: { decrement: 1 } },
     });
   });
 
   it("stok tükendi: hata fırlatır", async () => {
-    db.stockItem.findFirst.mockResolvedValue(null);
+    db.product.findFirst.mockResolvedValue(null);
     await expect(
       completePayment(makePayment({ detailsJson: { ...details, supplierId: null } }), "IYZ-4")
     ).rejects.toThrow(/Stokta parça bulunamadı/);
   });
 
   it("stok eşzamanlı tükendi: hata fırlatır", async () => {
-    db.stockItem.findFirst.mockResolvedValue({ id: "S-1" });
-    db.stockItem.updateMany.mockResolvedValue({ count: 0 });
+    db.product.findFirst.mockResolvedValue({ id: "S-1" });
+    db.product.updateMany.mockResolvedValue({ count: 0 });
     await expect(
       completePayment(makePayment({ detailsJson: { ...details, supplierId: null } }), "IYZ-5")
     ).rejects.toThrow(/eşzamanlı tükendi/);

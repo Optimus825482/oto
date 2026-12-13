@@ -29,7 +29,7 @@ const { mockPrisma, mockRequireRole } = vi.hoisted(() => {
     },
     supplierLedgerEntry: { findFirst: vi.fn(), create: vi.fn() },
     supplierProfile: { update: vi.fn() },
-    stockItem: { findFirst: vi.fn(), updateMany: vi.fn() },
+    product: { findFirst: vi.fn(), updateMany: vi.fn() },
     systemSetting: { findUnique: vi.fn() },
     $transaction: vi.fn(),
   };
