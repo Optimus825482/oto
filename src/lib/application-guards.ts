@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getClientIp } from "@/lib/audit";
+import { getTrustedClientIp } from "@/lib/client-ip";
 import { isRateLimited, registerRateLimitHit } from "@/lib/rate-limit";
 import { normalizeTrPhone } from "@/lib/adapters/sms";
 
@@ -14,7 +14,7 @@ export async function guardApplicationRate(
   req: Request,
   scope: string
 ): Promise<NextResponse | null> {
-  const ip = getClientIp(req) || "local";
+  const ip = getTrustedClientIp(req);
   const key = `apply-${scope}:${ip}`;
   if (await isRateLimited(key, APPLICATION_RATE_LIMIT)) {
     return NextResponse.json(

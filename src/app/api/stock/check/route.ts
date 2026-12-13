@@ -1,3 +1,4 @@
+import { getTrustedClientIp } from "@/lib/client-ip";
 import { NextResponse } from "next/server";
 import { findStockByCodes } from "@/lib/stock";
 import { normalizePartCode } from "@/lib/vin";
@@ -7,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 /** Herkese açık stok sorgusu: yalnızca var/yok bilgisi; adet ve fiyat dönmez. */
 export async function GET(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getTrustedClientIp(req);
   const limitKey = `stock-check:${ip}`;
   const limit = { max: 30, windowMs: 60_000 };
   if (await isRateLimited(limitKey, limit)) {

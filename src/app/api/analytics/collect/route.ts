@@ -1,3 +1,4 @@
+import { getTrustedClientIp } from "@/lib/client-ip";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -77,8 +78,7 @@ async function cleanupOldEvents(): Promise<void> {
 }
 
 export async function POST(req: Request) {
-  const ip =
-    req.headers.get("x-forwarded-for")?.split(",")[0].trim() || "local";
+  const ip = getTrustedClientIp(req);
   if (!checkRateLimit(ip)) {
     return NextResponse.json(
       { error: "Çok fazla istek. Lütfen bir dakika sonra tekrar deneyin." },

@@ -6,7 +6,8 @@ import {
   SESSION_COOKIE_NAME,
   verifyPassword,
 } from "@/lib/auth";
-import { getClientIp, recordAudit } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
+import { getTrustedClientIp } from "@/lib/client-ip";
 import { isRateLimited, registerRateLimitHit, resetRateLimit } from "@/lib/rate-limit";
 
 const loginSchema = z.object({
@@ -19,12 +20,15 @@ const loginSchema = z.object({
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_FAILURES = 5;
 const RATE_LIMIT_MAX_FAILURES_PER_IP = 30;
+// IP değiştirerek tek hesabı deneyen saldırıya karşı; eşik, gerçek kullanıcıyı kolayca kilitlemeyecek kadar yüksek.
+const RATE_LIMIT_MAX_FAILURES_PER_EMAIL = 20;
 // Kullanıcı bulunamadığında da bcrypt.compare çalıştırarak timing farkını azaltır.
 const DUMMY_PASSWORD_HASH =
   "$2b$10$yMpJNC17Q8supYjJeLxZ5exdlgT9jxq3j53Orzm02zAzLK/B5Ck7q";
 
 const ACCOUNT_LIMIT = { max: RATE_LIMIT_MAX_FAILURES, windowMs: RATE_LIMIT_WINDOW_MS };
 const IP_LIMIT = { max: RATE_LIMIT_MAX_FAILURES_PER_IP, windowMs: RATE_LIMIT_WINDOW_MS };
+const EMAIL_LIMIT = { max: RATE_LIMIT_MAX_FAILURES_PER_EMAIL, windowMs: RATE_LIMIT_WINDOW_MS };
 
 export async function POST(req: Request) {
   let body: unknown;
@@ -46,16 +50,18 @@ export async function POST(req: Request) {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  const ip = getClientIp(req) || "local";
+  const ip = getTrustedClientIp(req);
   const rateLimitKey = `login:${ip}:${email}`;
   const ipRateLimitKey = `login-ip:${ip}`;
+  const emailRateLimitKey = `login-email:${email}`;
   const now = new Date();
 
-  const [accountLimited, ipLimited] = await Promise.all([
+  const [accountLimited, ipLimited, emailLimited] = await Promise.all([
     isRateLimited(rateLimitKey, ACCOUNT_LIMIT, now),
     isRateLimited(ipRateLimitKey, IP_LIMIT, now),
+    isRateLimited(emailRateLimitKey, EMAIL_LIMIT, now),
   ]);
-  if (accountLimited || ipLimited) {
+  if (accountLimited || ipLimited || emailLimited) {
     // Engellenen denemeler denetim kaydına yazılmaz (saldırı anında tabloyu şişirmemek için).
     return NextResponse.json(
       {
@@ -70,6 +76,7 @@ export async function POST(req: Request) {
     await Promise.all([
       registerRateLimitHit(rateLimitKey, ACCOUNT_LIMIT, now),
       registerRateLimitHit(ipRateLimitKey, IP_LIMIT, now),
+      registerRateLimitHit(emailRateLimitKey, EMAIL_LIMIT, now),
       recordAudit({
         actor: userId ? { userId, email } : { email },
         action: "LOGIN_FAILURE",
@@ -127,6 +134,7 @@ export async function POST(req: Request) {
   }
 
   await resetRateLimit(rateLimitKey);
+  await resetRateLimit(emailRateLimitKey);
   await recordAudit({
     actor: { userId: user.id, email: user.email, role: user.role },
     action: "LOGIN_SUCCESS",

@@ -1,7 +1,8 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
-import { getClientIp, recordAudit } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
+import { getTrustedClientIp } from "@/lib/client-ip";
 import { isRateLimited, registerRateLimitHit } from "@/lib/rate-limit";
 import { sendSms } from "@/lib/adapters/sms";
 import {
@@ -38,7 +39,7 @@ export async function POST(req: Request) {
   }
 
   const email = parsed.data.email.toLowerCase();
-  const ip = getClientIp(req) || "local";
+  const ip = getTrustedClientIp(req);
   const emailKey = `pwreset-email:${email}`;
   const ipKey = `pwreset-ip:${ip}`;
   const now = new Date();

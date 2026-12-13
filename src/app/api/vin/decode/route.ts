@@ -1,3 +1,4 @@
+import { getTrustedClientIp } from "@/lib/client-ip";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
@@ -14,7 +15,7 @@ const vinSchema = z.object({
 });
 
 export async function POST(req: Request) {
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const ip = getTrustedClientIp(req);
   const limitKey = `vin-decode:${ip}`;
   const limit = { max: 30, windowMs: 60_000 };
   if (await isRateLimited(limitKey, limit)) {

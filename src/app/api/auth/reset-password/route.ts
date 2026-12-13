@@ -2,7 +2,8 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
 import { hashPassword } from "@/lib/auth";
-import { getClientIp, recordAudit } from "@/lib/audit";
+import { recordAudit } from "@/lib/audit";
+import { getTrustedClientIp } from "@/lib/client-ip";
 import { isRateLimited, registerRateLimitHit, resetRateLimit } from "@/lib/rate-limit";
 import {
   MIN_PASSWORD_LENGTH,
@@ -21,6 +22,7 @@ const schema = z.object({
 });
 
 const IP_LIMIT = { max: 20, windowMs: 15 * 60 * 1000 };
+const EMAIL_LIMIT = { max: 10, windowMs: 15 * 60 * 1000 };
 
 export async function POST(req: Request) {
   let body: unknown;
@@ -37,16 +39,20 @@ export async function POST(req: Request) {
     );
   }
 
-  const ip = getClientIp(req) || "local";
+  const ip = getTrustedClientIp(req);
   const ipKey = `pwreset-verify-ip:${ip}`;
-  if (await isRateLimited(ipKey, IP_LIMIT)) {
+  const email = parsed.data.email.toLowerCase();
+  const emailKey = `pwreset-verify-email:${email}`;
+  if (
+    (await isRateLimited(ipKey, IP_LIMIT)) ||
+    (await isRateLimited(emailKey, EMAIL_LIMIT))
+  ) {
     return NextResponse.json(
       { error: "Çok fazla deneme. Lütfen 15 dakika sonra tekrar deneyin." },
       { status: 429 }
     );
   }
 
-  const email = parsed.data.email.toLowerCase();
   const now = new Date();
   const user = await prisma.user.findUnique({
     where: { email },
@@ -59,36 +65,57 @@ export async function POST(req: Request) {
       })
     : null;
 
+  // Deneme hakkı, kod karşılaştırılmadan ÖNCE atomik olarak tüketilir;
+  // eşzamanlı istekler sayaç sınırını aşamaz.
+  const claimed =
+    user?.isActive && token
+      ? await prisma.passwordResetToken.updateMany({
+          where: {
+            id: token.id,
+            usedAt: null,
+            expiresAt: { gt: now },
+            attempts: { lt: RESET_CODE_MAX_ATTEMPTS },
+          },
+          data: { attempts: { increment: 1 } },
+        })
+      : null;
+
   if (
     !user ||
-    !user.isActive ||
     !token ||
-    token.attempts >= RESET_CODE_MAX_ATTEMPTS ||
+    claimed?.count !== 1 ||
     !resetCodeMatches(user.id, parsed.data.code, token.tokenHash)
   ) {
     await registerRateLimitHit(ipKey, IP_LIMIT);
-    if (token && token.attempts < RESET_CODE_MAX_ATTEMPTS) {
-      await prisma.passwordResetToken.update({
-        where: { id: token.id },
-        data: { attempts: { increment: 1 } },
-      });
-    }
+    await registerRateLimitHit(emailKey, EMAIL_LIMIT);
     return NextResponse.json({ error: RESET_INVALID_MESSAGE }, { status: 400 });
   }
 
   const passwordHash = await hashPassword(parsed.data.newPassword);
-  await prisma.$transaction([
-    prisma.user.update({
+  const consumed = await prisma.$transaction(async (tx) => {
+    // Aynı doğru kodla gelen iki eşzamanlı istekten yalnızca biri geçer.
+    const used = await tx.passwordResetToken.updateMany({
+      where: { id: token.id, usedAt: null },
+      data: { usedAt: now },
+    });
+    if (used.count !== 1) return false;
+    await tx.user.update({
       where: { id: user.id },
       // tokenVersion artışı mevcut tüm oturumları geçersiz kılar.
       data: { passwordHash, tokenVersion: { increment: 1 } },
-    }),
-    prisma.passwordResetToken.updateMany({
+    });
+    await tx.passwordResetToken.updateMany({
       where: { userId: user.id, usedAt: null },
       data: { usedAt: now },
-    }),
-  ]);
+    });
+    return true;
+  });
+  if (!consumed) {
+    return NextResponse.json({ error: RESET_INVALID_MESSAGE }, { status: 400 });
+  }
   await resetRateLimit(`pwreset-email:${email}`);
+  await resetRateLimit(emailKey);
+  await resetRateLimit(`login-email:${email}`);
   await recordAudit({
     actor: { userId: user.id, email: user.email, role: user.role },
     action: "PASSWORD_RESET_COMPLETED",

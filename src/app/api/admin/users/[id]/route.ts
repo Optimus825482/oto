@@ -91,6 +91,10 @@ export async function PATCH(
     tempPassword = generateTempPassword();
     update.passwordHash = await hashPassword(tempPassword);
   }
+  // Şifre sıfırlama veya rol değişikliği mevcut oturumları sonlandırır.
+  if (data.resetPassword || (data.role !== undefined && data.role !== target.role)) {
+    update.tokenVersion = { increment: 1 };
+  }
 
   const user = await prisma.user.update({
     where: { id },
