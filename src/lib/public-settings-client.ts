@@ -18,7 +18,7 @@ interface PublicSettingsPayload {
   settings?: Record<string, unknown>;
 }
 
-const TTL_MS = 60_000;
+const TTL_MS = 3_000;
 let cache: { data: PublicSettingsPayload; expiresAt: number } | null = null;
 let inFlight: Promise<PublicSettingsPayload | null> | null = null;
 
@@ -26,7 +26,7 @@ export async function fetchPublicSettingsPayload(): Promise<PublicSettingsPayloa
   if (cache && cache.expiresAt > Date.now()) return cache.data;
   if (inFlight) return inFlight;
 
-  inFlight = fetch("/api/settings/public")
+  inFlight = fetch("/api/settings/public", { cache: "no-store" })
     .then((res) => (res.ok ? (res.json() as Promise<PublicSettingsPayload>) : null))
     .then((data) => {
       if (data) cache = { data, expiresAt: Date.now() + TTL_MS };

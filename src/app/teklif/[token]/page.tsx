@@ -85,7 +85,7 @@ export default function OfferPaymentPage() {
       setLoading(true);
       setLoadError(null);
       try {
-        const res = await fetch(`/api/offers/${encodeURIComponent(token)}`);
+        const res = await fetch(`/api/offers/${encodeURIComponent(token)}`, { cache: "no-store" });
         const json = await res.json();
         if (!res.ok) {
           if (!cancelled) {
