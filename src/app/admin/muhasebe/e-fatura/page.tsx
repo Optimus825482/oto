@@ -28,8 +28,22 @@ interface IssuedInvoice {
   id: string;
   orderNo: string;
   invoiceNo: string;
+  /** Entegratör yapılandırılmadan kesilen TASLAK fatura (GİB'e iletilmedi) */
+  isSandbox?: boolean;
+  issuedAt?: string | null;
   customerPrice: number;
   createdAt: string;
+}
+
+function SandboxBadge() {
+  return (
+    <span
+      title="Entegratör yapılandırılmadı: fatura yalnızca TASLAK olarak kaydedildi, GİB'e iletilmedi."
+      className="ml-2 inline-flex items-center rounded-md border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-800 align-middle"
+    >
+      Sandbox / Taslak
+    </span>
+  );
 }
 
 interface InvoiceData {
@@ -37,7 +51,7 @@ interface InvoiceData {
   totals: { pendingInvoiceCount: number };
 }
 
-type Feedback = { type: "success" | "error"; text: string };
+type Feedback = { type: "success" | "error" | "warning"; text: string };
 
 const dateFormatter = new Intl.DateTimeFormat("tr-TR", {
   day: "2-digit",
@@ -91,8 +105,10 @@ export default function EInvoicePage() {
       const res = await fetch(`/api/admin/orders/${order.id}/invoice`, {
         method: "POST",
       });
-      const json: { invoice?: { invoiceNo?: string }; error?: string } =
-        await res.json();
+      const json: {
+        invoice?: { invoiceNo?: string; isSandbox?: boolean; warning?: string | null };
+        error?: string;
+      } = await res.json();
       if (!res.ok) {
         setFeedback({
           type: "error",
@@ -100,12 +116,21 @@ export default function EInvoicePage() {
         });
         return;
       }
-      setFeedback({
-        type: "success",
-        text: `${order.orderNo} için e-fatura kesildi: ${
-          json.invoice?.invoiceNo ?? "-"
-        }`,
-      });
+      if (json.invoice?.isSandbox) {
+        setFeedback({
+          type: "warning",
+          text: `${order.orderNo} için SANDBOX/TASLAK fatura oluşturuldu: ${
+            json.invoice.invoiceNo ?? "-"
+          }. ${json.invoice.warning ?? "GİB'e iletilmedi."}`,
+        });
+      } else {
+        setFeedback({
+          type: "success",
+          text: `${order.orderNo} için e-fatura kesildi: ${
+            json.invoice?.invoiceNo ?? "-"
+          }`,
+        });
+      }
       await load(true);
     } catch {
       setFeedback({
@@ -192,7 +217,9 @@ export default function EInvoicePage() {
               className={`rounded-xl px-4 py-3 text-sm font-medium border flex items-start gap-2 ${
                 feedback.type === "success"
                   ? "bg-emerald-50 text-emerald-900 border-emerald-200"
-                  : "bg-rose-50 text-rose-900 border-rose-200"
+                  : feedback.type === "warning"
+                    ? "bg-amber-50 text-amber-900 border-amber-200"
+                    : "bg-rose-50 text-rose-900 border-rose-200"
               }`}
             >
               {feedback.type === "success" ? (
@@ -223,6 +250,21 @@ export default function EInvoicePage() {
               >
                 Tekrar dene
               </button>
+            </div>
+          )}
+
+          {issuedInvoices.some((invoice) => invoice.isSandbox) && (
+            <div
+              role="note"
+              className="rounded-xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm font-medium text-amber-900 flex items-start gap-2"
+            >
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+              <span>
+                &quot;Sandbox / Taslak&quot; işaretli faturalar e-fatura entegratörü
+                yapılandırılmadan oluşturuldu ve GİB&apos;e iletilmedi. Gerçek
+                kesim için sunucuda EINVOICE_PROVIDER, EINVOICE_API_URL ve
+                EINVOICE_API_KEY tanımlanmalıdır.
+              </span>
             </div>
           )}
 
@@ -395,6 +437,7 @@ export default function EInvoicePage() {
                         >
                           <td className="py-3.5 px-4 font-mono font-bold text-navy-900">
                             {invoice.invoiceNo}
+                            {invoice.isSandbox && <SandboxBadge />}
                           </td>
                           <td className="py-3.5 px-4 font-mono text-[11px] text-slate-600">
                             {invoice.orderNo}
@@ -403,7 +446,7 @@ export default function EInvoicePage() {
                             {formatTRY(invoice.customerPrice)}
                           </td>
                           <td className="py-3.5 px-4 whitespace-nowrap text-slate-600">
-                            {dateFormatter.format(new Date(invoice.createdAt))}
+                            {dateFormatter.format(new Date(invoice.issuedAt ?? invoice.createdAt))}
                           </td>
                         </tr>
                       ))
@@ -432,6 +475,11 @@ export default function EInvoicePage() {
                         <p className="font-mono text-xs font-bold text-navy-900 mt-0.5 break-all">
                           {invoice.invoiceNo}
                         </p>
+                        {invoice.isSandbox && (
+                          <div className="mt-1 -ml-2">
+                            <SandboxBadge />
+                          </div>
+                        )}
                       </div>
                       <p className="text-sm font-extrabold tabular-nums text-navy-900 shrink-0">
                         {formatTRY(invoice.customerPrice)}
@@ -440,7 +488,7 @@ export default function EInvoicePage() {
                     <div className="flex items-center justify-between gap-3 text-[11px] text-slate-500">
                       <span className="font-mono">{invoice.orderNo}</span>
                       <span className="whitespace-nowrap">
-                        {dateFormatter.format(new Date(invoice.createdAt))}
+                        {dateFormatter.format(new Date(invoice.issuedAt ?? invoice.createdAt))}
                       </span>
                     </div>
                   </div>

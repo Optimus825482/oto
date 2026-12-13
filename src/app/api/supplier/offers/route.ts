@@ -253,3 +253,92 @@ export async function GET(request: Request) {
     totalPages: Math.max(1, Math.ceil(total / limit)),
   });
 }
+
+/**
+ * Bekleyen teklifi geri çeker: yalnızca kendi teklifi, durum PENDING ve talep
+ * hâlâ teklif topluyorsa (BROADCASTED / QUOTES_RECEIVED).
+ */
+export async function DELETE(request: Request) {
+  const auth = await requireRole(["SUPPLIER"]);
+  if ("error" in auth) {
+    return NextResponse.json({ error: auth.error }, { status: auth.status });
+  }
+
+  const supplierId = auth.user.supplierId;
+  if (!supplierId) {
+    return NextResponse.json(
+      { error: "Tedarikçi profili bulunamadı." },
+      { status: 403 }
+    );
+  }
+
+  const id = new URL(request.url).searchParams.get("id")?.trim();
+  if (!id) {
+    return NextResponse.json({ error: "Teklif ID zorunludur." }, { status: 400 });
+  }
+
+  const offer = await prisma.supplierOffer.findUnique({
+    where: { id },
+    select: {
+      id: true,
+      supplierId: true,
+      status: true,
+      inquiryId: true,
+      inquiry: { select: { status: true, selectedOfferId: true } },
+    },
+  });
+
+  // Başkasının teklifi için de 404: teklif varlığı sızdırılmaz.
+  if (!offer || offer.supplierId !== supplierId) {
+    return NextResponse.json({ error: "Teklif bulunamadı." }, { status: 404 });
+  }
+  if (offer.status !== "PENDING") {
+    return NextResponse.json(
+      { error: "Yalnızca beklemedeki teklifler geri çekilebilir." },
+      { status: 409 }
+    );
+  }
+  if (
+    (offer.inquiry.status !== "BROADCASTED" &&
+      offer.inquiry.status !== "QUOTES_RECEIVED") ||
+    offer.inquiry.selectedOfferId === offer.id
+  ) {
+    return NextResponse.json(
+      { error: "Talep teklif aşamasını geçtiği için teklif geri çekilemez." },
+      { status: 409 }
+    );
+  }
+
+  // Koşullu silme: kontrol ile silme arasında durum değiştiyse hiçbir şey silinmez.
+  const deleted = await prisma.supplierOffer.deleteMany({
+    where: {
+      id: offer.id,
+      supplierId,
+      status: "PENDING",
+      inquiry: {
+        status: { in: ["BROADCASTED", "QUOTES_RECEIVED"] },
+        selectedOfferId: null,
+      },
+    },
+  });
+  if (deleted.count === 0) {
+    return NextResponse.json(
+      { error: "Teklif geri çekilemedi; durumu değişmiş olabilir." },
+      { status: 409 }
+    );
+  }
+
+  // Talepte başka teklif kalmadıysa "teklif bekleniyor" durumuna döner.
+  const remaining = await prisma.supplierOffer.count({
+    where: { inquiryId: offer.inquiryId },
+  });
+  if (remaining === 0) {
+    await prisma.inquiry.updateMany({
+      where: { id: offer.inquiryId, status: "QUOTES_RECEIVED" },
+      data: { status: "BROADCASTED" },
+    });
+  }
+
+  publishChange();
+  return NextResponse.json({ ok: true, id: offer.id });
+}

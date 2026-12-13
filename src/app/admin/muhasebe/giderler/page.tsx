@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { CsvDownloadButton } from "@/components/admin/CsvDownloadButton";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { formatTRY } from "@/types/domain";
@@ -447,6 +448,7 @@ export default function ExpensesPage() {
             />
             <span>Yenile</span>
           </button>
+          <CsvDownloadButton type="expenses" from={from} to={to} />
           <button type="button" onClick={openCreate} className={PRIMARY_BTN}>
             <Plus className="w-4 h-4" />
             <span>Yeni Gider</span>

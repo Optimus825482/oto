@@ -15,6 +15,7 @@ import {
   X,
 } from "lucide-react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { CsvDownloadButton } from "@/components/admin/CsvDownloadButton";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { formatTRY } from "@/types/domain";
@@ -55,7 +56,7 @@ const EMPTY_FORM = {
   district: "",
   taxNumber: "",
   iban: "",
-  isApproved: true,
+  isApproved: false,
 };
 
 export default function SupplierManagementPage() {
@@ -159,6 +160,7 @@ export default function SupplierManagementPage() {
         </div>
 
         <div className="flex items-center gap-2 self-start sm:self-auto">
+          <CsvDownloadButton type="supplier-payouts" label="Hakedişleri CSV indir" />
           <button
             type="button"
             onClick={() => void load(true)}

@@ -9,6 +9,12 @@ import { normalizeTrPhone } from "@/lib/adapters/sms";
 import { findStockByCodes } from "@/lib/stock";
 import { roundMoney } from "@/lib/money";
 import type { CheckoutDetails } from "@/lib/checkout-details";
+import {
+  PAYMENT_SESSION_TTL_MS,
+  SHIPPING_COST,
+  ensurePaymentLinkExpiry,
+  isPaymentLinkExpired,
+} from "@/lib/checkout";
 
 const payOfferSchema = z.object({
   fullName: z.string().trim().min(2, "Ad soyad alanı zorunludur."),
@@ -42,6 +48,12 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
   });
   if (!inquiry) return fail("Teklif bulunamadı veya süresi dolmuş.", 404);
   if (inquiry.order) return fail("Bu teklif için ödeme zaten alınmıştır.", 409);
+  if (!inquiry.paymentExpiresAt) {
+    inquiry.paymentExpiresAt = await ensurePaymentLinkExpiry(inquiry);
+  }
+  if (isPaymentLinkExpired(inquiry)) {
+    return fail("Bu ödeme linkinin süresi dolmuştur. Lütfen yeni teklif için bizimle iletişime geçin.", 410);
+  }
   if (inquiry.customerOfferPrice == null) {
     return fail("Bu talep için onaylanmış bir müşteri teklifi bulunmuyor.", 400);
   }
@@ -70,6 +82,15 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
   const amount = roundMoney(inquiry.customerOfferPrice + vinFee - coreDiscount);
   if (amount <= 0) {
     return fail("Ödenecek tutar sıfırdan büyük olmalıdır. Lütfen bizimle iletişime geçin.", 400);
+  }
+  // Ödeme alınıp sipariş "kâr negatif" diye reddedilmesin: kontrol tahsilattan önce.
+  if (roundMoney(amount - purchasePrice - SHIPPING_COST) < 0) {
+    return fail(
+      core
+        ? "Eski beyin iadesi indirimi bu teklifte uygulanamıyor. Lütfen iade seçeneği olmadan devam edin veya bizimle iletişime geçin."
+        : "Bu teklif şu an ödemeye uygun değil. Lütfen bizimle iletişime geçin.",
+      400
+    );
   }
 
   const details: CheckoutDetails = {
@@ -113,6 +134,7 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
         inquiryId: inquiry.id,
         amount,
         provider: provider.name,
+        expiresAt: new Date(Date.now() + PAYMENT_SESSION_TTL_MS),
         detailsJson: details as unknown as Prisma.InputJsonValue,
       },
     });

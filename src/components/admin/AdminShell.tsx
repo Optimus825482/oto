@@ -33,7 +33,11 @@ import {
   ReceiptText,
   Search,
   Sparkles,
+  RotateCcw,
+  ScrollText,
   Store,
+  UserCog,
+  Users,
 } from "lucide-react";
 
 export interface AdminUser {
@@ -77,6 +81,8 @@ const NAV_GROUPS: {
       { href: "/admin/firma", label: "Firma Bilgileri", icon: Contact },
       { href: "/admin/ayarlar", label: "Entegrasyonlar", icon: Plug },
       { href: "/admin/ek-hizmetler", label: "Ek Hizmetler", icon: Sparkles },
+      { href: "/admin/kullanicilar", label: "Kullanıcılar", icon: UserCog },
+      { href: "/admin/denetim-kaydi", label: "Denetim Kaydı", icon: ScrollText },
     ],
   },
   {
@@ -97,6 +103,8 @@ const NAV_GROUPS: {
     items: [
       { href: "/admin/talepler", label: "Talepler", icon: Inbox },
       { href: "/admin/siparisler", label: "Siparişler", icon: PackageCheck },
+      { href: "/admin/iadeler", label: "İadeler", icon: RotateCcw },
+      { href: "/admin/musteriler", label: "Müşteriler", icon: Users },
       { href: "/admin/test-lab", label: "Test Lab", icon: FlaskConical },
       { href: "/admin/tedarikciler", label: "Tedarikçiler", icon: Building2 },
     ],

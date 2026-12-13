@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getSystemSettings } from "@/lib/settings";
+import { auditDiff, recordAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,7 @@ export async function PATCH(req: Request) {
   }
 
   const data = parsed.data;
+  const before = await getSystemSettings();
 
   const saved = await prisma.systemSetting.upsert({
     where: { id: "default" },
@@ -83,6 +85,18 @@ export async function PATCH(req: Request) {
       b2bDiscountPercent: data.b2bDiscountPercent,
     },
   });
+
+  const diff = auditDiff({ ...before }, { ...data });
+  if (diff.after && Object.keys(diff.after).length > 0) {
+    await recordAudit({
+      actor: auth.user,
+      action: "SETTINGS_UPDATE",
+      entity: "SystemSetting",
+      entityId: "default",
+      ...diff,
+      request: req,
+    });
+  }
 
   return NextResponse.json({
     settings: {

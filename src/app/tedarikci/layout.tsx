@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   title: "OtoBeyin Tedarikçi Portalı — Kapalı Ağ",
   description:
     "Onaylı tedarikçiler için anlık toplu beyin talepleri (RFQ), hızlı teklif, merkez kargo kodu ve cari hesap takip uygulaması.",
+  robots: { index: false, follow: false },
   manifest: "/manifest-tedarikci.webmanifest",
   appleWebApp: {
     capable: true,

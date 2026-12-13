@@ -34,7 +34,15 @@ export function Footer({ company }: FooterProps) {
         <nav aria-label="Alt menü" className="flex flex-col items-start gap-2.5">
           <Link href="/takip" className="hover:text-orange-400">Sipariş Takip</Link>
           <Link href="/tedarikci-basvuru" className="hover:text-orange-400">Tedarikçi Ol</Link>
+          <Link href="/bayi-basvuru" className="hover:text-orange-400">B2B Bayi Başvurusu</Link>
           <Link href="/giris" className="hover:text-orange-400">Tedarikçi Girişi</Link>
+        </nav>
+        <nav aria-label="Yasal" className="flex flex-col items-start gap-2.5">
+          <Link href="/kvkk" className="hover:text-orange-400">KVKK Aydınlatma Metni</Link>
+          <Link href="/gizlilik" className="hover:text-orange-400">Gizlilik Politikası</Link>
+          <Link href="/mesafeli-satis" className="hover:text-orange-400">Mesafeli Satış Sözleşmesi</Link>
+          <Link href="/iade-kosullari" className="hover:text-orange-400">İade Koşulları</Link>
+          <Link href="/cerez" className="hover:text-orange-400">Çerez Politikası</Link>
         </nav>
       </div>
       <div className="border-t border-navy-800 px-4 py-4 text-center text-xs text-slate-400 space-y-1">

@@ -1,11 +1,17 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
-import { prisma } from "@/lib/db";
-import { getIntegrationSettings } from "@/lib/settings";
+import { recordAudit } from "@/lib/audit";
+import {
+  getIntegrationSettingsForAdmin,
+  saveIntegrationSettings,
+  SECRET_INTEGRATION_FIELDS,
+} from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
+// Sır alanları: boş veya maske (••••) gönderilirse mevcut değer korunur.
+// Açıkça silmek için `clearSecrets: ["cargoApiKey", ...]` gönderilir.
 const updateIntegrationsSchema = z.object({
   smsProvider: z.string().trim().max(200, "SMS sağlayıcı en fazla 200 karakter olabilir.").optional(),
   netgsmUserCode: z.string().trim().max(200, "Netgsm kullanıcı kodu en fazla 200 karakter olabilir.").optional(),
@@ -18,6 +24,7 @@ const updateIntegrationsSchema = z.object({
   cargoApiSecret: z.string().max(500, "Kargo API gizli anahtarı en fazla 500 karakter olabilir.").optional(),
   vinApiUrl: z.string().trim().max(200, "VIN API URL en fazla 200 karakter olabilir.").optional(),
   vinApiKey: z.string().max(500, "VIN API anahtarı en fazla 500 karakter olabilir.").optional(),
+  clearSecrets: z.array(z.enum(SECRET_INTEGRATION_FIELDS)).max(20).optional(),
 });
 
 export async function GET() {
@@ -26,8 +33,7 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const integrations = await getIntegrationSettings();
-  return NextResponse.json({ integrations });
+  return NextResponse.json(await getIntegrationSettingsForAdmin());
 }
 
 export async function PATCH(req: Request) {
@@ -54,17 +60,20 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const data = parsed.data;
+  const { clearSecrets, ...data } = parsed.data;
+  const result = await saveIntegrationSettings(data, { clearSecrets });
 
-  await prisma.systemSetting.upsert({
-    where: { id: "default" },
-    create: {
-      id: "default",
-      ...data,
-    },
-    update: data,
-  });
+  if (result.changedFields.length > 0) {
+    await recordAudit({
+      actor: auth.user,
+      action: "INTEGRATIONS_UPDATE",
+      entity: "SystemSetting",
+      entityId: "default",
+      before: result.before,
+      after: result.after,
+      request: req,
+    });
+  }
 
-  const integrations = await getIntegrationSettings();
-  return NextResponse.json({ integrations });
+  return NextResponse.json(await getIntegrationSettingsForAdmin());
 }

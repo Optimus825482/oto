@@ -16,13 +16,20 @@ import {
   Layers,
   RotateCcw,
   CloudUpload,
+  ShieldCheck,
 } from "lucide-react";
 import { PART_CATEGORIES, formatTRY } from "@/types/domain";
 import type { VinDecodeResult } from "@/lib/vin";
 import type { SystemSettingsDTO } from "@/lib/settings";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
-import { enqueueInquiry, type InquiryPayload } from "@/lib/offline-inquiry-queue";
+import {
+  enqueueInquiry,
+  readQueuedNeedingVerification,
+  removeQueuedInquiry,
+  type InquiryPayload,
+  type QueuedInquiry,
+} from "@/lib/offline-inquiry-queue";
 import { OfflineInquiryFlusher } from "@/components/storefront/OfflineInquiryFlusher";
 
 export interface QuickInquiryFormProps {
@@ -118,6 +125,70 @@ export function QuickInquiryForm({
     useState<SystemSettingsDTO | null>(null);
   const [coreExchange, setCoreExchange] = useState(false);
   const [vinProgramming, setVinProgramming] = useState(false);
+  const [kvkkAccepted, setKvkkAccepted] = useState(false);
+
+  // SMS OTP: sunucu doğrulama isterse kod bu telefona gönderilir.
+  const [otpSentTo, setOtpSentTo] = useState<string | null>(null);
+  const [otpCode, setOtpCode] = useState("");
+  const [otpNotice, setOtpNotice] = useState<string | null>(null);
+  const [phoneVerification, setPhoneVerification] =
+    useState<{ phone: string; id: string } | null>(null);
+  // Çevrimdışı kaydedilip SMS doğrulaması bekleyen talep.
+  const [queuedNeedsVerify, setQueuedNeedsVerify] = useState<QueuedInquiry | null>(null);
+
+  useEffect(() => {
+    const refresh = () => setQueuedNeedsVerify(readQueuedNeedingVerification()[0] ?? null);
+    refresh();
+    window.addEventListener("obp:inquiry-queue-verify", refresh);
+    return () => window.removeEventListener("obp:inquiry-queue-verify", refresh);
+  }, []);
+
+  function resumeQueuedInquiry(item: QueuedInquiry) {
+    const p = item.payload;
+    setCustomerPhone(p.customerPhone);
+    setCustomerName(p.customerName ?? "");
+    setPartCode(p.partCode ?? "");
+    setVin(p.vin ?? "");
+    setCategory(normalizeCategory(p.category));
+    setNote(p.note ?? "");
+    removeQueuedInquiry(item.id);
+    setQueuedNeedsVerify(readQueuedNeedingVerification()[0] ?? null);
+    setOtpNotice("Kayıtlı talebiniz forma aktarıldı. Göndermek için telefonunuzu SMS koduyla doğrulayın.");
+  }
+
+  async function requestOtp(phone: string): Promise<boolean> {
+    const res = await fetch("/api/inquiries/verify/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      setSubmitError(data.error || "Doğrulama kodu gönderilemedi. Lütfen tekrar deneyiniz.");
+      return false;
+    }
+    setOtpSentTo(phone);
+    setOtpCode("");
+    setOtpNotice(`${phone} numarasına 6 haneli doğrulama kodu gönderdik.`);
+    return true;
+  }
+
+  async function confirmOtp(phone: string): Promise<string | null> {
+    const res = await fetch("/api/inquiries/verify/confirm", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ phone, code: otpCode }),
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || typeof data.verificationId !== "string") {
+      setSubmitError(data.error || "Doğrulama kodu onaylanamadı.");
+      return null;
+    }
+    setPhoneVerification({ phone, id: data.verificationId });
+    setOtpSentTo(null);
+    setOtpNotice(null);
+    return data.verificationId;
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -295,6 +366,11 @@ export function QuickInquiryForm({
     );
     setSubmitError(null);
 
+    if (!kvkkAccepted) {
+      setSubmitError("Devam etmek için KVKK aydınlatma metnini okuduğunuzu onaylayınız.");
+      return;
+    }
+
     if (!customerPhone.trim() || customerPhone.replace(/\D/g, "").length < 10) {
       setSubmitError(
         "Lütfen geçerli bir cep telefonu numarası giriniz (ör. 0532 123 45 67)."
@@ -337,15 +413,38 @@ export function QuickInquiryForm({
       return;
     }
 
+    // Kod gönderildiyse önce 6 haneli kod istenir.
+    if (
+      otpSentTo === payload.customerPhone &&
+      phoneVerification?.phone !== payload.customerPhone &&
+      otpCode.replace(/\D/g, "").length !== 6
+    ) {
+      setSubmitError("Lütfen SMS ile gelen 6 haneli doğrulama kodunu giriniz.");
+      return;
+    }
+
     setSubmitting(true);
     try {
+      let phoneVerificationId =
+        phoneVerification?.phone === payload.customerPhone ? phoneVerification.id : undefined;
+      if (!phoneVerificationId && otpSentTo === payload.customerPhone) {
+        phoneVerificationId = (await confirmOtp(payload.customerPhone)) ?? undefined;
+        if (!phoneVerificationId) return;
+      }
+
       const res = await fetch("/api/inquiries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
+        // Doğrulama kimliği kuyruğa yazılmaz (30 dk geçerli); yalnızca bu istekte gider.
+        body: JSON.stringify({ ...payload, phoneVerificationId }),
       });
 
       const data = await res.json();
+      if (res.status === 403 && data.code === "PHONE_VERIFICATION_REQUIRED") {
+        setPhoneVerification(null);
+        await requestOtp(payload.customerPhone);
+        return;
+      }
       if (!res.ok) {
         setSubmitError(
           toFriendlyError(
@@ -357,6 +456,13 @@ export function QuickInquiryForm({
       }
 
       setCreatedInquiry(data.inquiry);
+      try {
+        // Takip sayfası detayları telefon son 4 hanesiyle açar; bu sekmede tekrar sorulmasın.
+        const digits = payload.customerPhone.replace(/\D/g, "");
+        window.sessionStorage.setItem(`obp_track_p4_${data.inquiry.code}`, digits.slice(-4));
+      } catch {
+        // depolama yoksa takip sayfası son 4 haneyi sorar
+      }
       window.dispatchEvent(
         new CustomEvent("obp:inquiry-created", {
           detail: { partCode: partCode.trim() || undefined },
@@ -449,7 +555,8 @@ export function QuickInquiryForm({
 
             <p className="text-sm text-slate-600 leading-relaxed">
               İnternet bağlantınız geri geldiğinde otomatik olarak
-              gönderilecek.
+              gönderilecek. Telefon doğrulaması gerekirse size SMS kodu
+              soracağız.
             </p>
 
             <div className="flex flex-wrap gap-2 text-xs text-slate-600 bg-slate-50 rounded-xl p-3 border border-slate-200/80">
@@ -607,6 +714,23 @@ export function QuickInquiryForm({
           <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">
             <AlertCircle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
             <span>{submitError}</span>
+          </div>
+        )}
+
+        {queuedNeedsVerify && (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-orange-200 bg-orange-50 p-3.5 text-sm text-slate-700">
+            <span>
+              Çevrimdışıyken kaydettiğiniz talep (
+              <strong className="font-mono">{queuedNeedsVerify.payload.customerPhone}</strong>)
+              telefon doğrulaması gerektirdiği için gönderilemedi.
+            </span>
+            <button
+              type="button"
+              onClick={() => resumeQueuedInquiry(queuedNeedsVerify)}
+              className="min-h-[44px] rounded-lg bg-orange-500 px-3 text-xs font-bold text-white hover:bg-orange-600"
+            >
+              Forma Aktar ve Doğrula
+            </button>
           </div>
         )}
 
@@ -1097,6 +1221,67 @@ export function QuickInquiryForm({
               </label>
             )}
           </fieldset>
+        )}
+
+        <label
+          htmlFor={`${instanceId}-kvkk`}
+          className="flex items-start gap-2.5 cursor-pointer text-[11.5px] leading-relaxed text-slate-600"
+        >
+          <input
+            id={`${instanceId}-kvkk`}
+            type="checkbox"
+            required
+            checked={kvkkAccepted}
+            onChange={(e) => setKvkkAccepted(e.target.checked)}
+            className="mt-0.5 h-4 w-4 shrink-0 accent-orange-500 cursor-pointer"
+          />
+          <span>
+            <Link
+              href="/kvkk"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="font-bold text-orange-700 underline"
+            >
+              KVKK aydınlatma metnini
+            </Link>{" "}
+            okudum; kişisel verilerimin talebim kapsamında işlenmesini kabul ediyorum.
+          </span>
+        </label>
+
+        {otpNotice && !otpSentTo && (
+          <p className="text-xs font-semibold text-orange-700">{otpNotice}</p>
+        )}
+
+        {otpSentTo && otpSentTo === customerPhone.trim() && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 space-y-2">
+            <label
+              htmlFor={`${instanceId}-otp`}
+              className="flex items-center gap-1.5 text-xs font-bold text-navy-900"
+            >
+              <ShieldCheck className="h-4 w-4 text-emerald-600" />
+              SMS Doğrulama Kodu
+            </label>
+            {otpNotice && <p className="text-xs text-slate-600">{otpNotice}</p>}
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                id={`${instanceId}-otp`}
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => setOtpCode(e.target.value.replace(/\D/g, ""))}
+                placeholder="123456"
+                className="w-36 min-h-[44px] rounded-lg border border-emerald-300 bg-white px-3 text-center font-mono text-lg tracking-[0.3em] text-navy-900 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
+              />
+              <button
+                type="button"
+                onClick={() => void requestOtp(customerPhone.trim())}
+                className="min-h-[44px] rounded-lg px-3 text-xs font-semibold text-emerald-800 underline"
+              >
+                Kodu tekrar gönder
+              </button>
+            </div>
+          </div>
         )}
 
         {/* Submit Button */}

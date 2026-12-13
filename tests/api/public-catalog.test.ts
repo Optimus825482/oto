@@ -5,7 +5,7 @@ const { mockPrisma } = vi.hoisted(() => ({
     $queryRaw: vi.fn(),
     user: { findUnique: vi.fn() },
     catalogPart: { findMany: vi.fn(), count: vi.fn() },
-    inquiry: { create: vi.fn(), findUnique: vi.fn() },
+    inquiry: { create: vi.fn(), findUnique: vi.fn(), updateMany: vi.fn() },
     supplierOffer: { findUnique: vi.fn() },
     testLabRecord: { findUnique: vi.fn() },
     notificationLog: { create: vi.fn() },
@@ -163,7 +163,7 @@ describe("Public, Catalog, VIN, Inquiry, Offer & Certificate APIs", () => {
       const req = new Request("http://localhost:3000/api/vin/decode", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ vin: "WVWZZZ3CZEE104829" }),
+        body: JSON.stringify({ vin: "WVWZZZ3CZEE104830" }),
       });
 
       const res = await vinDecodePOST(req);
@@ -194,6 +194,8 @@ describe("Public, Catalog, VIN, Inquiry, Offer & Certificate APIs", () => {
 
   describe("POST & GET /api/inquiries", () => {
     it("creates inquiry with OBP-XXXXXX code and normalized part code", async () => {
+      // SMS OTP test ortamında kapatılır (production'da her zaman zorunlu).
+      vi.stubEnv("INQUIRY_OTP_REQUIRED", "false");
       mockPrisma.inquiry.create.mockImplementation(async ({ data }) => ({
         id: "inq-1",
         ...data,
@@ -224,6 +226,20 @@ describe("Public, Catalog, VIN, Inquiry, Offer & Certificate APIs", () => {
       const createArg = mockPrisma.inquiry.create.mock.calls[0][0].data;
       expect(createArg.normalizedPartCode).toBe("A6461500000");
       expect(createArg.status).toBe("NEW");
+      vi.unstubAllEnvs();
+    });
+
+    it("requires SMS phone verification when OTP is enabled", async () => {
+      vi.stubEnv("INQUIRY_OTP_REQUIRED", "true");
+      const req = new Request("http://localhost:3000/api/inquiries", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ customerPhone: "0532 555 12 34", partCode: "A6461500000" }),
+      });
+      const res = await inquiriesPOST(req);
+      expect(res.status).toBe(403);
+      expect((await res.json()).code).toBe("PHONE_VERIFICATION_REQUIRED");
+      vi.unstubAllEnvs();
     });
 
     it("returns sanitized tracking info with ZERO supplier or purchasePrice leak", async () => {
@@ -236,6 +252,7 @@ describe("Public, Catalog, VIN, Inquiry, Offer & Certificate APIs", () => {
         category: "ABS",
         customerOfferPrice: 11450,
         paymentToken: "paid-bmw-2026",
+        customerPhone: "0532 555 12 34",
         createdAt: new Date("2026-11-21T10:00:00Z"),
         updatedAt: new Date("2026-11-23T10:00:00Z"),
         // Sensitive fields intentionally injected in mock to verify sanitization
@@ -263,14 +280,34 @@ describe("Public, Catalog, VIN, Inquiry, Offer & Certificate APIs", () => {
         },
       });
 
+      // phone4 olmadan yalnızca durum özeti: ödeme linki/kişisel detay yok.
+      const summaryRes = await inquiriesGET(
+        new Request("http://localhost:3000/api/inquiries?code=OBP-202603")
+      );
+      expect(summaryRes.status).toBe(200);
+      const summary = await summaryRes.json();
+      expect(summary.inquiry.verified).toBe(false);
+      expect(summary.inquiry).not.toHaveProperty("paymentToken");
+      expect(summary.inquiry).not.toHaveProperty("vin");
+      expect(summary.inquiry).not.toHaveProperty("order");
+
+      const wrongRes = await inquiriesGET(
+        new Request("http://localhost:3000/api/inquiries?code=OBP-202603&phone4=0000")
+      );
+      expect(wrongRes.status).toBe(403);
+      expect(JSON.stringify(await wrongRes.json())).not.toContain("paid-bmw-2026");
+
       const req = new Request(
-        "http://localhost:3000/api/inquiries?code=OBP-202603"
+        "http://localhost:3000/api/inquiries?code=OBP-202603&phone4=1234"
       );
       const res = await inquiriesGET(req);
       expect(res.status).toBe(200);
 
       const json = await res.json();
       expect(json.inquiry.code).toBe("OBP-202603");
+      expect(json.inquiry.verified).toBe(true);
+      expect(json.inquiry.paymentToken).toBe("paid-bmw-2026");
+      expect(json.inquiry).not.toHaveProperty("customerPhone");
       expect(json.inquiry.order.certificateCode).toBe("CERT-OBP-202603");
 
       // Zero supplier leak checks

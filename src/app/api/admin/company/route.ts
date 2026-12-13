@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { getCompanyInfo } from "@/lib/company";
+import { getCompanyAdminInfo } from "@/lib/company";
 
 export const dynamic = "force-dynamic";
 
@@ -12,6 +12,14 @@ const schema = z.object({
   companyPhone: z.string().trim().min(7, "Telefon zorunludur."),
   companyEmail: z.union([z.literal(""), z.string().trim().email("Geçerli bir e-posta giriniz.")]),
   workingHours: z.string().trim(),
+  // E-fatura satıcı bilgileri: gönderilmezse değişmez; boşken fatura kesilemez.
+  companyLegalTitle: z.string().trim().max(250).optional(),
+  companyTaxOffice: z.string().trim().max(120).optional(),
+  companyTaxNumber: z
+    .string()
+    .transform((v) => v.replace(/\s/g, ""))
+    .refine((v) => v === "" || /^\d{10,11}$/.test(v), "VKN 10, TCKN 11 haneli olmalıdır.")
+    .optional(),
 });
 
 export async function GET() {
@@ -19,7 +27,7 @@ export async function GET() {
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
-  return NextResponse.json({ company: await getCompanyInfo() });
+  return NextResponse.json({ company: await getCompanyAdminInfo() });
 }
 
 export async function PATCH(req: Request) {

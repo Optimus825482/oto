@@ -23,6 +23,7 @@ import {
 import RfqComparePanel, {
   AdminInquiry,
 } from "@/components/admin/RfqComparePanel";
+import { CsvDownloadButton } from "@/components/admin/CsvDownloadButton";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { Sheet } from "@/components/ui/Sheet";
@@ -592,11 +593,13 @@ export default function AdminDashboardPage() {
             Talebi açın, tedarikçilere sorun veya fiyat gönderin.
           </p>
         </div>
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <CsvDownloadButton type="inquiries" />
         <button
           type="button"
           onClick={() => loadData(true)}
           disabled={refreshing}
-          className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-navy-900 text-sm font-semibold shadow-xs transition-colors cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-navy-900 text-sm font-semibold shadow-xs transition-colors cursor-pointer"
         >
           <RefreshCw
             className={`w-4 h-4 text-orange-500 ${
@@ -605,6 +608,7 @@ export default function AdminDashboardPage() {
           />
           <span>Yenile</span>
         </button>
+        </div>
       </div>
 
       {/* Ana sekmeler: Talepler / Tedarik */}

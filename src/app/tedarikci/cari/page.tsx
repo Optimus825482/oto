@@ -11,6 +11,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { formatTRY } from "@/types/domain";
+import SupplierAccountSettings from "@/components/supplier/SupplierAccountSettings";
 
 interface SupplierLedgerProfile {
   companyName: string;
@@ -32,6 +33,14 @@ interface SupplierLedgerEntryItem {
   createdAt: string;
 }
 
+interface SupplierLedgerSummary {
+  pendingTotal: number;
+  paidTotal: number;
+  payoutCount: number;
+  earnedTotal: number;
+  deductionTotal: number;
+}
+
 const ENTRY_TYPE_LABELS: Record<SupplierLedgerEntryItem["type"], string> = {
   CREDIT_EARNED: "Hakediş Kazancı",
   PAYOUT_PAID: "Hakediş Ödemesi",
@@ -49,6 +58,7 @@ function formatDateTR(iso: string): string {
 export default function TedarikciCariPage() {
   const [profile, setProfile] = useState<SupplierLedgerProfile | null>(null);
   const [entries, setEntries] = useState<SupplierLedgerEntryItem[]>([]);
+  const [summary, setSummary] = useState<SupplierLedgerSummary | null>(null);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -72,6 +82,7 @@ export default function TedarikciCariPage() {
       }
       setProfile(data?.profile ?? null);
       setEntries(Array.isArray(data?.entries) ? data.entries : []);
+      setSummary(data?.summary ?? null);
     } catch (err) {
       setError(
         err instanceof Error
@@ -190,6 +201,43 @@ export default function TedarikciCariPage() {
             </div>
           </section>
 
+          {/* Ödeme Talep Özeti */}
+          {summary && (
+            <section
+              aria-label="Ödeme özeti"
+              className="rounded-2xl bg-white border border-slate-200 p-5 shadow-2xs"
+            >
+              <div className="flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-orange-600" />
+                <h2 className="text-base font-bold text-navy-900">Ödeme Özeti</h2>
+              </div>
+              <dl className="mt-4 grid grid-cols-2 lg:grid-cols-4 gap-3">
+                <div className="rounded-xl bg-orange-50 border border-orange-200 p-3.5">
+                  <dt className="text-[11px] font-semibold text-orange-800">Bekleyen Hakediş</dt>
+                  <dd className="mt-1 text-lg font-bold text-orange-700">{formatTRY(summary.pendingTotal)}</dd>
+                </div>
+                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3.5">
+                  <dt className="text-[11px] font-semibold text-emerald-800">
+                    Ödenen ({summary.payoutCount} ödeme)
+                  </dt>
+                  <dd className="mt-1 text-lg font-bold text-emerald-700">{formatTRY(summary.paidTotal)}</dd>
+                </div>
+                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3.5">
+                  <dt className="text-[11px] font-semibold text-slate-600">Toplam Hakediş</dt>
+                  <dd className="mt-1 text-lg font-bold text-navy-900">{formatTRY(summary.earnedTotal)}</dd>
+                </div>
+                <div className="rounded-xl bg-rose-50 border border-rose-200 p-3.5">
+                  <dt className="text-[11px] font-semibold text-rose-800">İade Kesintileri</dt>
+                  <dd className="mt-1 text-lg font-bold text-rose-700">{formatTRY(summary.deductionTotal)}</dd>
+                </div>
+              </dl>
+              <p className="mt-3 text-[11px] text-slate-500">
+                Bekleyen hakediş, test onayı almış ve henüz ödenmemiş tutardır. Ödemeler
+                kayıtlı IBAN&apos;ınıza merkez onayıyla yapılır.
+              </p>
+            </section>
+          )}
+
           {/* Cari Hareketler Tablosu */}
           <section className="rounded-2xl bg-white border border-slate-200 shadow-2xs overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between gap-3">
@@ -290,6 +338,8 @@ export default function TedarikciCariPage() {
               </div>
             )}
           </section>
+
+          <SupplierAccountSettings />
         </>
       )}
     </div>

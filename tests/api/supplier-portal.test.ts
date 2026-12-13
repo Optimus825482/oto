@@ -7,9 +7,16 @@ const { mockRequireRole, mockPrisma } = vi.hoisted(() => ({
       findMany: vi.fn(),
       findUnique: vi.fn(),
       update: vi.fn(),
+      updateMany: vi.fn(),
     },
     supplierOffer: {
       upsert: vi.fn(),
+      findUnique: vi.fn(),
+      deleteMany: vi.fn(),
+      count: vi.fn(),
+    },
+    user: {
+      findUnique: vi.fn(),
     },
     order: {
       findMany: vi.fn(),
@@ -18,9 +25,11 @@ const { mockRequireRole, mockPrisma } = vi.hoisted(() => ({
     },
     supplierProfile: {
       findUnique: vi.fn(),
+      update: vi.fn(),
     },
     supplierLedgerEntry: {
       findMany: vi.fn(),
+      groupBy: vi.fn(),
     },
     notificationLog: {
       create: vi.fn(),
@@ -30,6 +39,12 @@ const { mockRequireRole, mockPrisma } = vi.hoisted(() => ({
 
 vi.mock("@/lib/auth", () => ({
   requireRole: mockRequireRole,
+  verifyPassword: vi.fn(async (plain: string) => plain === "dogru-sifre"),
+}));
+
+vi.mock("@/lib/audit", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/audit")>()),
+  recordAudit: vi.fn(async () => undefined),
 }));
 
 vi.mock("@/lib/db", () => ({
@@ -37,7 +52,9 @@ vi.mock("@/lib/db", () => ({
 }));
 
 import { GET as getRfqs } from "@/app/api/supplier/rfqs/route";
-import { POST as postOffer } from "@/app/api/supplier/offers/route";
+import { POST as postOffer, DELETE as deleteOffer } from "@/app/api/supplier/offers/route";
+import { PATCH as patchProfile } from "@/app/api/supplier/profile/route";
+import { isValidTrIban, maskContactInfo } from "@/lib/supplier-utils";
 import { GET as getOrders } from "@/app/api/supplier/orders/route";
 import { POST as shipOrder } from "@/app/api/supplier/orders/[id]/ship/route";
 import { GET as getLedger } from "@/app/api/supplier/ledger/route";
@@ -474,6 +491,161 @@ describe("Supplier Portal APIs", () => {
         amount: 8000,
         status: "SETTLED",
       });
+    });
+  });
+
+  describe("DELETE /api/supplier/offers (teklif geri çekme)", () => {
+    const pendingOffer = {
+      id: "off-1",
+      supplierId: "sup-1",
+      status: "PENDING",
+      inquiryId: "inq-1",
+      inquiry: { status: "QUOTES_RECEIVED", selectedOfferId: null },
+    };
+
+    it("withdraws own PENDING offer and reverts inquiry when no offers remain", async () => {
+      mockPrisma.supplierOffer.findUnique.mockResolvedValue(pendingOffer);
+      mockPrisma.supplierOffer.deleteMany.mockResolvedValue({ count: 1 });
+      mockPrisma.supplierOffer.count.mockResolvedValue(0);
+      mockPrisma.inquiry.updateMany.mockResolvedValue({ count: 1 });
+
+      const res = await deleteOffer(
+        new Request("http://localhost/api/supplier/offers?id=off-1", { method: "DELETE" })
+      );
+      expect(res.status).toBe(200);
+      expect(mockPrisma.supplierOffer.deleteMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ id: "off-1", supplierId: "sup-1", status: "PENDING" }),
+        })
+      );
+      expect(mockPrisma.inquiry.updateMany).toHaveBeenCalledWith({
+        where: { id: "inq-1", status: "QUOTES_RECEIVED" },
+        data: { status: "BROADCASTED" },
+      });
+    });
+
+    it("returns 404 for another supplier's offer", async () => {
+      mockPrisma.supplierOffer.findUnique.mockResolvedValue({ ...pendingOffer, supplierId: "sup-2" });
+      const res = await deleteOffer(
+        new Request("http://localhost/api/supplier/offers?id=off-1", { method: "DELETE" })
+      );
+      expect(res.status).toBe(404);
+      expect(mockPrisma.supplierOffer.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it("returns 409 for accepted offers or closed inquiries", async () => {
+      mockPrisma.supplierOffer.findUnique.mockResolvedValue({ ...pendingOffer, status: "ACCEPTED" });
+      const accepted = await deleteOffer(
+        new Request("http://localhost/api/supplier/offers?id=off-1", { method: "DELETE" })
+      );
+      expect(accepted.status).toBe(409);
+
+      mockPrisma.supplierOffer.findUnique.mockResolvedValue({
+        ...pendingOffer,
+        inquiry: { status: "OFFER_SENT", selectedOfferId: null },
+      });
+      const closed = await deleteOffer(
+        new Request("http://localhost/api/supplier/offers?id=off-1", { method: "DELETE" })
+      );
+      expect(closed.status).toBe(409);
+      expect(mockPrisma.supplierOffer.deleteMany).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("RFQ note masking", () => {
+    it("masks phone numbers and e-mails in customer notes", () => {
+      const masked = maskContactInfo(
+        "Acil lazım, 0532 123 45 67 arayın veya ahmet@example.com yazın. Parça A646 150 00 00"
+      );
+      expect(masked).not.toContain("0532");
+      expect(masked).not.toContain("ahmet@example.com");
+      expect(masked).toContain("A646 150 00 00");
+      expect(maskContactInfo("Tel:05321234567")).not.toContain("5321234567");
+      expect(maskContactInfo("+90 (212) 555 44 33")).not.toContain("555 44 33");
+      expect(maskContactInfo("HW 0281 015 053, VIN WDF63960313482910")).toBe(
+        "HW 0281 015 053, VIN WDF63960313482910"
+      );
+    });
+
+    it("applies masking in GET /api/supplier/rfqs", async () => {
+      mockPrisma.inquiry.findMany.mockResolvedValue([
+        {
+          id: "inq-2",
+          code: "TLP-2",
+          category: "ECU",
+          note: "Bana +90 555 111 22 33 numarasından ulaşın",
+          status: "BROADCASTED",
+          createdAt: new Date(),
+          photoUrls: [],
+          offers: [],
+        },
+      ]);
+      const res = await getRfqs(new Request("http://localhost/api/supplier/rfqs"));
+      const data = await res.json();
+      expect(data.rfqs[0].note).not.toMatch(/555/);
+    });
+  });
+
+  describe("PATCH /api/supplier/profile", () => {
+    const current = {
+      companyName: "Yıldız Oto Beyin",
+      city: "İstanbul",
+      district: null,
+      taxNumber: null,
+      iban: null,
+      specialtyBrands: [],
+      isApproved: true,
+    };
+
+    it("validates TR IBAN checksum", () => {
+      expect(isValidTrIban("TR33 0006 1005 1978 6457 8413 26")).toBe(true);
+      expect(isValidTrIban("TR33 0006 1005 1978 6457 8413 27")).toBe(false);
+      expect(isValidTrIban("DE89370400440532013000")).toBe(false);
+    });
+
+    it("rejects invalid IBAN with 400", async () => {
+      const res = await patchProfile(
+        new Request("http://localhost/api/supplier/profile", {
+          method: "PATCH",
+          body: JSON.stringify({ iban: "TR00 1234" }),
+        })
+      );
+      expect(res.status).toBe(400);
+    });
+
+    it("requires current password to change IBAN", async () => {
+      mockPrisma.supplierProfile.findUnique.mockResolvedValue(current);
+      mockPrisma.user.findUnique.mockResolvedValue({ passwordHash: "hash" });
+
+      const noPw = await patchProfile(
+        new Request("http://localhost/api/supplier/profile", {
+          method: "PATCH",
+          body: JSON.stringify({ iban: "TR330006100519786457841326" }),
+        })
+      );
+      expect(noPw.status).toBe(403);
+      expect(mockPrisma.supplierProfile.update).not.toHaveBeenCalled();
+
+      mockPrisma.supplierProfile.update.mockResolvedValue({
+        ...current,
+        iban: "TR330006100519786457841326",
+      });
+      const ok = await patchProfile(
+        new Request("http://localhost/api/supplier/profile", {
+          method: "PATCH",
+          body: JSON.stringify({
+            iban: "TR33 0006 1005 1978 6457 8413 26",
+            currentPassword: "dogru-sifre",
+          }),
+        })
+      );
+      expect(ok.status).toBe(200);
+      expect(mockPrisma.supplierProfile.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: "sup-1" },
+          data: { iban: "TR330006100519786457841326" },
+        })
+      );
     });
   });
 });

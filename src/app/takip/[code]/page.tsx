@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Truck,
   AlertCircle,
+  Lock,
 } from "lucide-react";
 import { Header } from "@/components/storefront/Header";
 import { OrderTimeline } from "@/components/storefront/OrderTimeline";
@@ -30,7 +31,9 @@ import {
   PART_CATEGORIES,
 } from "@/types/domain";
 
+/** phone4 doğrulanmadan API yalnızca durum özeti döner (verified: false). */
 interface InquiryTrackingData {
+  verified?: boolean;
   code: string;
   status: string;
   partCode: string | null;
@@ -56,6 +59,26 @@ interface InquiryTrackingData {
   } | null;
 }
 
+/** Telefon son 4 hane bu sekmede saklanır; sayfa yenilenince tekrar sorulmaz. */
+const phone4StorageKey = (code: string) => `obp_track_p4_${code.toUpperCase()}`;
+
+function readStoredPhone4(code: string): string | null {
+  try {
+    return window.sessionStorage.getItem(phone4StorageKey(code));
+  } catch {
+    return null;
+  }
+}
+
+function storePhone4(code: string, value: string | null) {
+  try {
+    if (value) window.sessionStorage.setItem(phone4StorageKey(code), value);
+    else window.sessionStorage.removeItem(phone4StorageKey(code));
+  } catch {
+    // depolama yoksa yalnızca bu görüntülemede geçerli
+  }
+}
+
 function getCategoryLabel(code: string): string {
   return PART_CATEGORIES.find((c) => c.code === code)?.label ?? code;
 }
@@ -73,6 +96,10 @@ export default function TrackingDetailPage() {
   const [returnError, setReturnError] = useState<string | null>(null);
   const [returnDone, setReturnDone] = useState(false);
   const [shareFeedback, setShareFeedback] = useState<string | null>(null);
+
+  const [phone4, setPhone4] = useState<string | null>(null);
+  const [phone4Input, setPhone4Input] = useState("");
+  const [phone4Error, setPhone4Error] = useState<string | null>(null);
 
   async function handleShare() {
     if (!rawCode) return;
@@ -105,7 +132,10 @@ export default function TrackingDetailPage() {
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reason: returnReason.trim() || undefined }),
+          body: JSON.stringify({
+            reason: returnReason.trim() || undefined,
+            phone4: phone4 ?? undefined,
+          }),
         }
       );
       const json = await res.json().catch(() => ({}));
@@ -114,7 +144,7 @@ export default function TrackingDetailPage() {
         return;
       }
       setReturnDone(true);
-      await fetchTracking(data.code);
+      await fetchTracking(data.code, phone4);
     } catch {
       setReturnError("Bağlantı hatası oluştu. Lütfen tekrar deneyiniz.");
     } finally {
@@ -122,13 +152,24 @@ export default function TrackingDetailPage() {
     }
   }
 
-  async function fetchTracking(targetCode: string) {
+  async function fetchTracking(targetCode: string, p4: string | null = phone4) {
     if (!targetCode) return;
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch(`/api/inquiries?code=${encodeURIComponent(targetCode)}`);
+      const query = `code=${encodeURIComponent(targetCode)}${
+        p4 ? `&phone4=${encodeURIComponent(p4)}` : ""
+      }`;
+      const res = await fetch(`/api/inquiries?${query}`);
       const json = await res.json();
+      if (p4 && (res.status === 403 || res.status === 429)) {
+        // Son 4 hane hatalı: kaydı unut, durum özetine dön.
+        setPhone4Error(json.error || "Telefon numarası doğrulanamadı.");
+        setPhone4(null);
+        storePhone4(targetCode, null);
+        await fetchTracking(targetCode, null);
+        return;
+      }
       if (!res.ok) {
         setError(
           res.status === 404
@@ -139,6 +180,10 @@ export default function TrackingDetailPage() {
         return;
       }
       setData(json.inquiry);
+      if (p4 && json.inquiry?.verified) {
+        setPhone4Error(null);
+        storePhone4(targetCode, p4);
+      }
     } catch {
       setError("Takip bilgileri alınırken bir bağlantı hatası oluştu.");
     } finally {
@@ -147,8 +192,22 @@ export default function TrackingDetailPage() {
   }
 
   useEffect(() => {
-    fetchTracking(rawCode);
+    const stored = rawCode ? readStoredPhone4(rawCode) : null;
+    setPhone4(stored);
+    fetchTracking(rawCode, stored);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rawCode]);
+
+  function handlePhone4Submit(e: React.FormEvent) {
+    e.preventDefault();
+    const digits = phone4Input.replace(/\D/g, "");
+    if (digits.length !== 4) {
+      setPhone4Error("Lütfen telefon numaranızın son 4 hanesini giriniz.");
+      return;
+    }
+    setPhone4(digits);
+    void fetchTracking(rawCode, digits);
+  }
 
   const statusLabel = data
     ? INQUIRY_STATUS_LABELS[data.status] ?? data.status
@@ -202,7 +261,7 @@ export default function TrackingDetailPage() {
               </button>
               <button
                 type="button"
-                onClick={() => fetchTracking(rawCode)}
+                onClick={() => fetchTracking(rawCode, phone4)}
                 disabled={loading}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer"
               >
@@ -255,6 +314,69 @@ export default function TrackingDetailPage() {
               </Link>
             </div>
           </div>
+        ) : !data.verified ? (
+          <>
+            <section className="bg-white rounded-2xl border border-slate-200 p-5 sm:p-7 shadow-sm space-y-5">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="font-mono text-lg sm:text-xl font-extrabold text-navy-900 bg-slate-100 px-3 py-1 rounded-xl border border-slate-200">
+                  {data.code}
+                </span>
+                <span className="px-3 py-1 rounded-full text-xs font-bold bg-orange-100 text-orange-800">
+                  {statusLabel}
+                </span>
+              </div>
+              <p className="text-xs text-slate-500">
+                Son Güncelleme: {new Date(data.updatedAt).toLocaleString("tr-TR")}
+              </p>
+              <form
+                onSubmit={handlePhone4Submit}
+                className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-3"
+              >
+                <div className="flex items-start gap-2">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0 text-orange-500" />
+                  <p className="text-sm text-slate-700">
+                    Teklif, ödeme ve kargo detaylarını görmek için talepte kullandığınız
+                    telefon numarasının <strong>son 4 hanesini</strong> giriniz.
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label htmlFor="track-phone4" className="sr-only">
+                    Telefon numaranızın son 4 hanesi
+                  </label>
+                  <input
+                    id="track-phone4"
+                    inputMode="numeric"
+                    autoComplete="off"
+                    maxLength={4}
+                    value={phone4Input}
+                    onChange={(e) => setPhone4Input(e.target.value.replace(/\D/g, ""))}
+                    placeholder="4567"
+                    className="w-28 min-h-[44px] rounded-lg border border-slate-300 bg-white px-3 text-center font-mono text-lg tracking-[0.3em] text-navy-900 focus:outline-none focus:ring-2 focus:ring-orange-500/30"
+                  />
+                  <button
+                    type="submit"
+                    disabled={loading}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-navy-900 px-4 text-sm font-bold text-white disabled:opacity-50"
+                  >
+                    <ShieldCheck className="h-4 w-4" />
+                    <span>Detayları Göster</span>
+                  </button>
+                </div>
+                {phone4Error && (
+                  <p role="alert" className="text-xs font-semibold text-rose-700">
+                    {phone4Error}
+                  </p>
+                )}
+                {data.status === "OFFER_SENT" && (
+                  <p className="text-xs text-slate-500">
+                    Teklif bağlantısı SMS ile de gönderildi; SMS&apos;teki linkten doğrudan
+                    ödeme yapabilirsiniz.
+                  </p>
+                )}
+              </form>
+            </section>
+            <OrderTimeline status={data.status} />
+          </>
         ) : (
           <>
             {/* Summary Header Card */}

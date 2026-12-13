@@ -7,13 +7,19 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   return [
     { url: `${BASE_URL}/`, lastModified, changeFrequency: "daily", priority: 1 },
-    { url: `${BASE_URL}/takip`, lastModified, changeFrequency: "monthly", priority: 0.5 },
     {
       url: `${BASE_URL}/tedarikci-basvuru`,
       lastModified,
       changeFrequency: "monthly",
       priority: 0.6,
     },
-    { url: `${BASE_URL}/giris`, lastModified, changeFrequency: "yearly", priority: 0.3 },
+    ...["kvkk", "gizlilik", "mesafeli-satis", "iade-kosullari", "cerez"].map(
+      (path) => ({
+        url: `${BASE_URL}/${path}`,
+        lastModified,
+        changeFrequency: "yearly" as const,
+        priority: 0.3,
+      })
+    ),
   ];
 }

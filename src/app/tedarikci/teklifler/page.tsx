@@ -17,6 +17,7 @@ import {
   RefreshCw,
   Tag,
   Truck,
+  Undo2,
   XCircle,
 } from "lucide-react";
 import { INQUIRY_STATUS_LABELS, PART_CATEGORIES, formatTRY } from "@/types/domain";
@@ -105,6 +106,7 @@ export default function TedarikciTekliflerPage() {
   const [filter, setFilter] = useState<"ALL" | OfferStatus>("ALL");
   const [shippingId, setShippingId] = useState<string | null>(null);
   const [printingOrderId, setPrintingOrderId] = useState<string | null>(null);
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
   const company = useCompanyInfo();
 
   const loadOffers = useCallback(async (isRefresh = false) => {
@@ -157,6 +159,27 @@ export default function TedarikciTekliflerPage() {
       );
     } finally {
       setShippingId(null);
+    }
+  }
+
+  async function handleWithdraw(offerId: string) {
+    if (!window.confirm("Bu teklifi geri çekmek istediğinize emin misiniz?")) return;
+    setWithdrawingId(offerId);
+    setError(null);
+    try {
+      const res = await fetch(
+        `/api/supplier/offers?id=${encodeURIComponent(offerId)}`,
+        { method: "DELETE" }
+      );
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data?.error || "Teklif geri çekilemedi.");
+      setOffers((prev) => prev.filter((o) => o.id !== offerId));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Teklif geri çekilirken hata oluştu."
+      );
+    } finally {
+      setWithdrawingId(null);
     }
   }
 
@@ -310,6 +333,32 @@ export default function TedarikciTekliflerPage() {
                 <p className="no-print rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2.5 text-xs text-slate-700">
                   {offer.conditionNote}
                 </p>
+
+                {offer.status === "REJECTED" && (
+                  <p className="no-print rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs text-rose-800">
+                    <span className="font-bold">Sebep:</span> Başka teklif seçildi.
+                  </p>
+                )}
+
+                {offer.status === "PENDING" &&
+                  (offer.inquiry.status === "BROADCASTED" ||
+                    offer.inquiry.status === "QUOTES_RECEIVED") && (
+                    <div className="no-print flex justify-end">
+                      <button
+                        type="button"
+                        onClick={() => handleWithdraw(offer.id)}
+                        disabled={withdrawingId === offer.id}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 disabled:opacity-60 cursor-pointer"
+                      >
+                        {withdrawingId === offer.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Undo2 className="w-3.5 h-3.5" />
+                        )}
+                        <span>Teklifi Geri Çek</span>
+                      </button>
+                    </div>
+                  )}
 
                 {/* Kabul edildi + sipariş durumu */}
                 {offer.status === "ACCEPTED" && (

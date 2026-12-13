@@ -2,7 +2,13 @@ import { publishChange } from "@/lib/events";
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
-import { generateCargoLabel } from "@/lib/adapters/cargo";
+import {
+  CargoProviderError,
+  createReferenceCode,
+  getCargoProvider,
+  type CargoShipment,
+} from "@/lib/adapters/cargo";
+import { getCompanyInfo } from "@/lib/company";
 import { notifyAsync } from "@/lib/adapters/notifications";
 
 export async function POST(
@@ -35,7 +41,45 @@ export async function POST(
     );
   }
 
-  const cargoLabel = generateCargoLabel("OUTBOUND_TO_CUSTOMER", order.orderNo);
+  if (order.status === "SHIPPED_TO_CUSTOMER" && order.outboundTrackingNo) {
+    return NextResponse.json(
+      { error: `Bu sipariş zaten kargoya verildi (Takip No: ${order.outboundTrackingNo}).` },
+      { status: 409 }
+    );
+  }
+
+  const provider = await getCargoProvider();
+  if (!provider.isSandbox && !order.deliveryAddress) {
+    return NextResponse.json(
+      { error: "Teslimat adresi olmayan sipariş kargo firmasına bildirilemez." },
+      { status: 400 }
+    );
+  }
+
+  const company = await getCompanyInfo();
+  let cargoLabel: CargoShipment;
+  try {
+    cargoLabel = await provider.createShipment({
+      direction: "OUTBOUND_TO_CUSTOMER",
+      orderNo: order.orderNo,
+      referenceCode: order.outboundCargoCode || createReferenceCode("OUTBOUND_TO_CUSTOMER"),
+      sender: {
+        name: company.companyName,
+        phone: company.companyPhone,
+        address: company.companyAddress,
+      },
+      receiver: {
+        name: order.inquiry.customerName || "Müşteri",
+        phone: order.inquiry.customerPhone,
+        address: order.deliveryAddress ?? "",
+      },
+    });
+  } catch (err) {
+    if (err instanceof CargoProviderError) {
+      return NextResponse.json({ error: err.message }, { status: 502 });
+    }
+    throw err;
+  }
   const returnDeadlineAt = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
 
   const updatedOrder = await prisma.order.update({
@@ -62,5 +106,10 @@ export async function POST(
   });
 
   publishChange();
-  return NextResponse.json({ order: updatedOrder, cargoLabel });
+  return NextResponse.json({
+    order: updatedOrder,
+    cargoLabel,
+    isSandbox: cargoLabel.isSandbox,
+    warning: cargoLabel.warning,
+  });
 }

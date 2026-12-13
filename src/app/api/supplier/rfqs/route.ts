@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { maskContactInfo } from "@/lib/supplier-utils";
 
 function getPagination(req?: Request) {
   const { searchParams } = new URL(req?.url ?? "http://localhost");
@@ -89,7 +90,8 @@ export async function GET(req: Request) {
     decodedVehicleJson: inq.decodedVehicleJson ?? null,
     category: inq.category,
     brand: inq.brand ?? null,
-    note: inq.note ?? null,
+    // Müşteri notundaki telefon/e-posta benzeri kalıplar tedarikçiye gitmez.
+    note: maskContactInfo(inq.note),
     status: inq.status,
     broadcastedAt: inq.broadcastedAt ?? null,
     createdAt: inq.createdAt,

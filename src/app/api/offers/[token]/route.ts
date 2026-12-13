@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { getSystemSettings } from "@/lib/settings";
+import { ensurePaymentLinkExpiry, isPaymentLinkExpired } from "@/lib/checkout";
 
 export async function GET(
   _req: Request,
@@ -17,6 +18,7 @@ export async function GET(
   const inquiry = await prisma.inquiry.findUnique({
     where: { paymentToken: token.trim() },
     select: {
+      id: true,
       code: true,
       partCode: true,
       vin: true,
@@ -24,6 +26,7 @@ export async function GET(
       category: true,
       status: true,
       customerOfferPrice: true,
+      paymentExpiresAt: true,
       createdAt: true,
       selectedOffer: {
         select: { photoUrl: true, photoUrls: true },
@@ -45,6 +48,20 @@ export async function GET(
     );
   }
 
+  if (!inquiry.order && !inquiry.paymentExpiresAt) {
+    inquiry.paymentExpiresAt = await ensurePaymentLinkExpiry(inquiry);
+  }
+  if (isPaymentLinkExpired(inquiry)) {
+    return NextResponse.json(
+      {
+        error:
+          "Bu ödeme linkinin süresi dolmuştur. Güncel teklif için lütfen bizimle iletişime geçin.",
+        expired: true,
+      },
+      { status: 410 }
+    );
+  }
+
   const settings = await getSystemSettings();
 
   return NextResponse.json({
@@ -57,6 +74,7 @@ export async function GET(
       status: inquiry.status,
       customerOfferPrice: inquiry.customerOfferPrice,
       createdAt: inquiry.createdAt,
+      expiresAt: inquiry.paymentExpiresAt,
       photos: inquiry.selectedOffer
         ? inquiry.selectedOffer.photoUrls.length > 0
           ? inquiry.selectedOffer.photoUrls

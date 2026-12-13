@@ -120,6 +120,8 @@ export default function SupplierApplicationPage() {
   const [specialtyBrands, setSpecialtyBrands] = useState<string[]>([]);
   const [monthlyStock, setMonthlyStock] = useState("10-50");
   const [note, setNote] = useState("");
+  // Honeypot: gerçek kullanıcı görmez/doldurmaz; bot doldurursa sunucu kaydetmez.
+  const [website, setWebsite] = useState("");
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -162,6 +164,7 @@ export default function SupplierApplicationPage() {
           specialtyBrands,
           monthlyStock,
           note: note.trim() || undefined,
+          website,
         }),
       });
 
@@ -203,6 +206,19 @@ export default function SupplierApplicationPage() {
                 onSubmit={handleSubmit}
                 className="bg-white rounded-3xl border border-slate-200 shadow-sm p-6 sm:p-8 space-y-6"
               >
+                <div aria-hidden="true" className="absolute -left-[9999px] w-px h-px overflow-hidden">
+                  <label>
+                    Web sitesi (boş bırakın)
+                    <input
+                      type="text"
+                      name="website"
+                      tabIndex={-1}
+                      autoComplete="off"
+                      value={website}
+                      onChange={(e) => setWebsite(e.target.value)}
+                    />
+                  </label>
+                </div>
 
                 {error && (
                   <div className="flex items-start gap-2.5 p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm">

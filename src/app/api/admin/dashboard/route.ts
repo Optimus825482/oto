@@ -77,19 +77,95 @@ async function loadKpis(): Promise<DashboardKpis> {
   return data;
 }
 
+export interface DashboardAlerts {
+  pendingTests: { count: number; stale: number };
+  delayedCargo: { count: number; items: { orderNo: string; status: string; days: number }[] };
+  lowStock: { count: number; items: { name: string; quantity: number }[] };
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const ALERT_THRESHOLDS = {
+  testStaleDays: 2,
+  inboundCargoDays: 3,
+  outboundCargoDays: 5,
+  lowStockQty: 2,
+} as const;
+
+async function loadAlerts(): Promise<DashboardAlerts> {
+  const now = Date.now();
+  const ago = (days: number) => new Date(now - days * DAY_MS);
+
+  const [pendingTests, staleTests, delayedOrders, lowStockCount, lowStockItems] =
+    await Promise.all([
+      prisma.order.count({ where: { status: "IN_TEST_LAB" } }),
+      prisma.order.count({
+        where: {
+          status: "IN_TEST_LAB",
+          updatedAt: { lt: ago(ALERT_THRESHOLDS.testStaleDays) },
+        },
+      }),
+      prisma.order.findMany({
+        where: {
+          OR: [
+            {
+              status: "SUPPLIER_SHIPPED",
+              updatedAt: { lt: ago(ALERT_THRESHOLDS.inboundCargoDays) },
+            },
+            {
+              status: "SHIPPED_TO_CUSTOMER",
+              updatedAt: { lt: ago(ALERT_THRESHOLDS.outboundCargoDays) },
+            },
+          ],
+        },
+        orderBy: { updatedAt: "asc" },
+        take: 10,
+        select: { orderNo: true, status: true, updatedAt: true },
+      }),
+      prisma.product.count({
+        where: { isActive: true, stockQty: { lte: ALERT_THRESHOLDS.lowStockQty } },
+      }),
+      prisma.product.findMany({
+        where: { isActive: true, stockQty: { lte: ALERT_THRESHOLDS.lowStockQty } },
+        orderBy: { stockQty: "asc" },
+        take: 5,
+        select: { name: true, stockQty: true },
+      }),
+    ]);
+
+  return {
+    pendingTests: { count: pendingTests, stale: staleTests },
+    delayedCargo: {
+      count: delayedOrders.length,
+      items: delayedOrders.map((o) => ({
+        orderNo: o.orderNo,
+        status: o.status,
+        days: Math.floor((now - o.updatedAt.getTime()) / DAY_MS),
+      })),
+    },
+    lowStock: {
+      count: lowStockCount,
+      items: lowStockItems.map((p) => ({ name: p.name, quantity: p.stockQty })),
+    },
+  };
+}
+
 export async function GET() {
   const auth = await requireRole(["ADMIN", "OPERATOR", "TECHNICIAN"]);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const [kpis, recentNotifications] = await Promise.all([
+  const [kpis, alerts, recentNotifications] = await Promise.all([
     loadKpis(),
+    loadAlerts().catch((err) => {
+      console.error("Dashboard alerts failed:", err);
+      return null;
+    }),
     prisma.notificationLog.findMany({
       orderBy: { createdAt: "desc" },
       take: 20,
     }),
   ]);
 
-  return NextResponse.json({ kpis, recentNotifications });
+  return NextResponse.json({ kpis, alerts, recentNotifications });
 }

@@ -60,6 +60,13 @@ enum PaymentTxnStatus {
   SUCCESS
   FAILED
   DUPLICATE
+  EXPIRED
+}
+
+enum RefundStatus {
+  PENDING
+  SUCCESS
+  FAILED
 }
 
 enum InvoiceType {
@@ -97,11 +104,14 @@ model User {
   phone           String?
   role            UserRole         @default(CUSTOMER)
   isActive        Boolean          @default(true)
+  /// Oturum iptali: şifre değişince / "tüm oturumları kapat" ile artırılır; JWT'deki değerle eşleşmeyen oturum geçersizdir.
+  tokenVersion    Int              @default(0)
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
 
   supplierProfile SupplierProfile?
   testRecords     TestLabRecord[]  @relation("TechnicianTests")
+  passwordResetTokens PasswordResetToken[]
 }
 
 model SupplierProfile {
@@ -118,7 +128,7 @@ model SupplierProfile {
   totalDelivered  Int                   @default(0)
   defectCount     Int                   @default(0)
   balance         Float                 @default(0)
-  isApproved      Boolean               @default(true)
+  isApproved      Boolean               @default(false) // yeni tedarikçi admin onayı bekler
   createdAt       DateTime              @default(now())
   updatedAt       DateTime              @updatedAt
 
@@ -150,6 +160,9 @@ model CatalogPart {
 
   @@index([brand, category])
   @@index([normalizedCode])
+  // Arama notu: oemCode/normalizedCode/hwCode/swCode/model üzerinde ILIKE '%...%' (contains)
+  // aramaları btree ile hızlanmaz. pg_trgm GIN indexleri prisma/sql/pg_trgm_indexes.sql
+  // dosyasında tutulur (Prisma bunları modelleyemez; elle uygulanır).
 }
 
 model Inquiry {
@@ -177,6 +190,7 @@ model Inquiry {
   customerOfferPrice Float?
   marginPercent      Float?
   paymentToken       String?         @unique
+  paymentExpiresAt   DateTime?       // ödeme linkinin son kullanma zamanı
   broadcastedAt      DateTime?
   createdAt          DateTime        @default(now())
   updatedAt          DateTime        @updatedAt
@@ -235,18 +249,28 @@ model Order {
   deliveryAddress    String?
   invoiceNo               String?               @unique
   invoiceType             InvoiceType           @default(INDIVIDUAL)
+  invoiceIsSandbox        Boolean               @default(false) // entegratör anahtarı yokken kesilen TASLAK
+  invoiceIssuedAt         DateTime?
+  invoiceProviderRef      String?               // entegratörün döndüğü ETTN/UUID
   taxInfoJson             Json?
   coreExchangeRequested   Boolean               @default(false)
   coreDepositAmount       Float                 @default(0)
   vinProgrammingRequested Boolean               @default(false)
   vinProgrammingFee       Float                 @default(0)
   returnDeadlineAt        DateTime?
+  refundedAmount          Float                 @default(0) // sağlayıcıda onaylanmış toplam iade
+  returnStatus            String?               // REQUESTED | APPROVED | REJECTED (iade ödemesi: paymentStatus=REFUNDED)
+  returnReason            String?
+  returnRequestedAt       DateTime?
+  returnAdminNote         String?
+  returnDecidedAt         DateTime?
   status                  InquiryStatus         @default(PAID)
   createdAt          DateTime              @default(now())
   updatedAt          DateTime              @updatedAt
 
   testLabRecord      TestLabRecord?
   ledgerEntries      SupplierLedgerEntry[]
+  refunds            PaymentRefund[]
 
   @@index([status, createdAt])
 
@@ -264,10 +288,38 @@ model Payment {
   providerRef String?
   status      PaymentTxnStatus @default(PENDING)
   detailsJson Json
+  /// iyzico itemTransactions[0].paymentTransactionId (iade için)
+  providerTxnId String?
+  /// Bu tarihten sonra PENDING kalan ödeme cron ile kapatılır (EXPIRED)
+  expiresAt   DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
+  refunds     PaymentRefund[]
+
   @@index([inquiryId])
+  @@index([status, createdAt])
+}
+
+/// Sağlayıcıya gönderilen her iade denemesi. activeKey yalnızca PENDING iken
+/// orderId'yi taşır: unique olduğu için aynı siparişte eşzamanlı iki iade açılamaz.
+model PaymentRefund {
+  id          String       @id @default(cuid())
+  orderId     String
+  order       Order        @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  paymentId   String?
+  payment     Payment?     @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  amount      Float
+  reason      String?
+  status      RefundStatus @default(PENDING)
+  activeKey   String?      @unique
+  providerRef String?
+  error       String?
+  createdById String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  @@index([orderId, status])
 }
 
 model TestLabRecord {
@@ -312,12 +364,16 @@ model NotificationLog {
   recipient        String
   template         String
   message          String
-  status           String              @default("SENT")
+  status           String              @default("SENT") // SENT | FAILED | SANDBOX (gerçek mesaj gitmedi) | LOGGED (yalnızca panel)
+  errorMessage     String?
+  retryCount       Int                 @default(0)
+  lastAttemptAt    DateTime?
   relatedInquiryId String?
   relatedInquiry   Inquiry?            @relation(fields: [relatedInquiryId], references: [id], onDelete: SetNull)
   createdAt        DateTime            @default(now())
 
   @@index([createdAt])
+  @@index([status, createdAt])
 }
 
 model SystemSetting {
@@ -337,6 +393,10 @@ model SystemSetting {
   companyPhone         String   @default("0850 300 45 00")
   companyEmail         String   @default("")
   workingHours         String   @default("Pzt – Cmt: 08:30 – 18:30")
+  // E-fatura satıcı (düzenleyen) bilgileri — Firma Bilgileri ekranından yönetilir
+  companyLegalTitle    String   @default("")
+  companyTaxOffice     String   @default("")
+  companyTaxNumber     String   @default("")
   updatedAt            DateTime @updatedAt
   smsProvider          String   @default("sandbox")
   netgsmUserCode       String   @default("")
@@ -358,6 +418,7 @@ model SystemSetting {
   pagespeedApiKey      String   @default("")
   serpApiKey           String   @default("")
   analyticsRetentionDays Int    @default(90)
+  paymentLinkTtlHours  Int      @default(48)
 }
 
 model SupplierApplication {
@@ -386,6 +447,7 @@ model B2BApplication {
   taxNumber        String?
   monthlyVolume    String?
   specialtyBrands  String[] @default([])
+  note             String?
   status           String   @default("PENDING")
   createdAt        DateTime @default(now())
 }
@@ -494,3 +556,76 @@ model Expense {
   @@index([status, expenseDate])
   @@index([supplierId, expenseDate])
 }
+
+/// E-fatura numarası sayacı: seri+yıl başına (örn. "OBP-2026") boşluksuz artan sıra.
+model InvoiceSequence {
+  id        String   @id
+  lastValue Int      @default(0)
+  updatedAt DateTime @updatedAt
+}
+
+// --- security-audit: denetim kaydı + kalıcı rate limit (başlangıç) ---
+/// Yönetimsel işlemlerin denetim kaydı (ayar değişikliği, giriş denemeleri vb.).
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  actorEmail String?
+  actorRole  String?
+  action     String // örn. SETTINGS_UPDATE, INTEGRATIONS_UPDATE, LOGIN_SUCCESS, LOGIN_FAILURE
+  entity     String // örn. SystemSetting, User, Order
+  entityId   String?
+  before     Json?
+  after      Json?
+  ip         String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([entity, entityId])
+  @@index([action, createdAt])
+  @@index([actorId, createdAt])
+}
+
+/// Kalıcı (restart'a dayanıklı) sabit pencereli rate limit sayaçları.
+model RateLimitBucket {
+  key         String   @id
+  count       Int      @default(0)
+  windowStart DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([windowStart])
+}
+// --- security-audit (bitiş) ---
+
+// --- auth: şifre sıfırlama (başlangıç) ---
+/// Şifre sıfırlama kodu. Kodun kendisi saklanmaz, yalnızca HMAC-SHA256 özeti tutulur.
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, createdAt])
+  @@index([expiresAt])
+}
+// --- auth: şifre sıfırlama (bitiş) ---
+
+// --- talep: SMS OTP telefon doğrulaması ---
+/// Talep oluşturmadan önce telefona gönderilen 6 haneli kod (yalnızca hash'i saklanır).
+model PhoneVerification {
+  id         String    @id @default(cuid())
+  phone      String // normalize edilmiş 10 hane (5xxxxxxxxx)
+  codeHash   String
+  expiresAt  DateTime
+  attempts   Int       @default(0)
+  verifiedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([phone, createdAt])
+  @@index([expiresAt])
+}
+// --- talep: SMS OTP (bitiş) ---

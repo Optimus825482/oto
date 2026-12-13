@@ -38,6 +38,10 @@ const { mockRequireRole, mockPrisma } = vi.hoisted(() => ({
       findMany: vi.fn(),
       create: vi.fn(),
     },
+    product: {
+      count: vi.fn(),
+      findMany: vi.fn(),
+    },
     catalogPart: {
       findFirst: vi.fn(),
       findMany: vi.fn(),
@@ -259,14 +263,17 @@ describe("Admin Operations APIs", () => {
         where: { inquiryId: "inq-1", id: { not: "offer-1" } },
         data: { status: "REJECTED" },
       });
-      expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
-        data: expect.objectContaining({
-          channel: "SMS",
-          recipient: "0532 614 48 91",
-          template: "CUSTOMER_QUOTE",
-          relatedInquiryId: "inq-1",
-        }),
-      });
+      // Bildirim yanıtı bloklamadan arka planda gönderilip kaydedilir.
+      await vi.waitFor(() =>
+        expect(mockPrisma.notificationLog.create).toHaveBeenCalledWith({
+          data: expect.objectContaining({
+            channel: "SMS",
+            recipient: "0532 614 48 91",
+            template: "CUSTOMER_QUOTE",
+            relatedInquiryId: "inq-1",
+          }),
+        })
+      );
     });
   });
 
@@ -524,18 +531,47 @@ describe("Admin Operations APIs", () => {
       expect(res.status).toBe(400);
     });
 
-    it("issues e-invoice and persists invoiceNo on order", async () => {
+    it("issues a sequential sandbox e-invoice using Firma Bilgileri as seller", async () => {
       mockRequireRole.mockResolvedValue({
         user: { userId: "admin-1", email: "a@b.com", fullName: "A", role: "ADMIN" },
       });
+
+      // Fatura akışının ihtiyaç duyduğu ek prisma delegeleri (yalnızca bu test).
+      const invoiceMocks = {
+        systemSetting: {
+          findUnique: vi.fn().mockResolvedValue({
+            companyName: "OtoBeyinPazari.com",
+            companyAddress: "İkitelli OSB / İstanbul",
+            companyPhone: "0850 300 45 00",
+            companyEmail: "",
+            workingHours: "",
+            companyLegalTitle: "Örnek Otomotiv Ltd. Şti.",
+            companyTaxOffice: "İkitelli",
+            companyTaxNumber: "1234567890",
+          }),
+        },
+        invoiceSequence: {
+          upsert: vi.fn().mockResolvedValue({ id: "TSL-2026", lastValue: 7 }),
+        },
+        $transaction: vi.fn(async (fn: (tx: unknown) => unknown) => fn(mockPrisma)),
+      };
+      Object.assign(mockPrisma, invoiceMocks);
+      Object.assign(mockPrisma.order, {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      });
+      const prevProvider = process.env.EINVOICE_PROVIDER;
+      delete process.env.EINVOICE_PROVIDER;
 
       mockPrisma.order.findUnique.mockResolvedValue({
         id: "ord-1",
         orderNo: "SIP-202603",
         customerPrice: 11450,
         invoiceType: "CORPORATE",
+        invoiceNo: null,
+        deliveryAddress: "Kadıköy / İstanbul",
+        taxInfoJson: { companyTitle: "ABC A.Ş.", taxNumber: "1111111111", taxOffice: "Kadıköy" },
+        inquiry: { customerName: "Ali", customerPhone: "05320000000", customerEmail: null },
       });
-      mockPrisma.order.update.mockResolvedValue({ id: "ord-1" });
 
       const req = new Request("http://localhost/api/admin/orders/ord-1/invoice", {
         method: "POST",
@@ -543,14 +579,48 @@ describe("Admin Operations APIs", () => {
       const res = await issueInvoice(req, {
         params: Promise.resolve({ id: "ord-1" }),
       });
+      if (prevProvider !== undefined) process.env.EINVOICE_PROVIDER = prevProvider;
 
       expect(res.status).toBe(200);
       const data = await res.json();
-      expect(data.invoice.invoiceNo).toMatch(/^OBPF\d{4}\d{6}$/);
-      expect(mockPrisma.order.update).toHaveBeenCalledWith({
-        where: { id: "ord-1" },
-        data: { invoiceNo: data.invoice.invoiceNo },
+      expect(data.invoice.invoiceNo).toMatch(/^TSL\d{4}000000007$/);
+      expect(data.invoice.isSandbox).toBe(true);
+      expect(data.invoice.issuerVkn).toBe("1234567890");
+      expect(
+        (mockPrisma.order as unknown as { updateMany: ReturnType<typeof vi.fn> }).updateMany
+      ).toHaveBeenCalledWith({
+        where: { id: "ord-1", invoiceNo: null },
+        data: expect.objectContaining({
+          invoiceNo: data.invoice.invoiceNo,
+          invoiceIsSandbox: true,
+        }),
       });
+    });
+
+    it("refuses to issue e-invoice when seller tax info is missing", async () => {
+      mockRequireRole.mockResolvedValue({
+        user: { userId: "admin-1", email: "a@b.com", fullName: "A", role: "ADMIN" },
+      });
+      Object.assign(mockPrisma, {
+        systemSetting: { findUnique: vi.fn().mockResolvedValue(null) },
+      });
+      mockPrisma.order.findUnique.mockResolvedValue({
+        id: "ord-1",
+        orderNo: "SIP-202603",
+        customerPrice: 11450,
+        invoiceType: "INDIVIDUAL",
+        invoiceNo: null,
+        inquiry: { customerName: "Ali", customerPhone: "05320000000", customerEmail: null },
+      });
+
+      const res = await issueInvoice(
+        new Request("http://localhost/api/admin/orders/ord-1/invoice", { method: "POST" }),
+        { params: Promise.resolve({ id: "ord-1" }) }
+      );
+
+      expect(res.status).toBe(422);
+      const data = await res.json();
+      expect(data.missing).toContain("Vergi Dairesi");
     });
 
     it("settles supplier payout and updates balance", async () => {

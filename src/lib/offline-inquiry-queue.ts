@@ -18,6 +18,8 @@ export interface QueuedInquiry {
   id: string;
   payload: InquiryPayload;
   createdAt: number;
+  /** Sunucu SMS doğrulaması istedi: otomatik gönderilemez, kullanıcı formdan tamamlamalı. */
+  needsVerification?: boolean;
 }
 
 const STORAGE_KEY = "obp_inquiry_queue_v1";
@@ -104,6 +106,19 @@ export function enqueueInquiry(payload: InquiryPayload): QueuedInquiry | null {
   return entry;
 }
 
+function markNeedsVerification(id: string): void {
+  writeInquiryQueue(
+    readInquiryQueue().map((item) =>
+      item.id === id ? { ...item, needsVerification: true } : item
+    )
+  );
+}
+
+/** Telefon doğrulaması bekleyen (otomatik gönderilemeyen) kuyruk kayıtları. */
+export function readQueuedNeedingVerification(): QueuedInquiry[] {
+  return readInquiryQueue().filter((item) => item.needsVerification);
+}
+
 export function removeQueuedInquiry(id: string): void {
   if (typeof window === "undefined") return;
   writeInquiryQueue(readInquiryQueue().filter((item) => item.id !== id));
@@ -112,26 +127,41 @@ export function removeQueuedInquiry(id: string): void {
 export async function flushInquiryQueue(): Promise<{
   sent: string[];
   failed: number;
+  needsVerification: number;
 }> {
   if (typeof window === "undefined" || flushing) {
-    return { sent: [], failed: 0 };
+    return { sent: [], failed: 0, needsVerification: 0 };
   }
 
   const queue = readInquiryQueue();
-  if (queue.length === 0) return { sent: [], failed: 0 };
+  const pending = queue.filter((item) => !item.needsVerification);
+  if (pending.length === 0) {
+    return { sent: [], failed: 0, needsVerification: queue.length };
+  }
 
   flushing = true;
   const sent: string[] = [];
   let failed = 0;
+  let needsVerification = queue.length - pending.length;
 
   try {
-    for (const item of queue) {
+    for (const item of pending) {
       try {
         const res = await fetch("/api/inquiries", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(item.payload),
         });
+
+        // SMS doğrulaması gerekli: talebi silme, kullanıcı formdan doğrulayıp göndersin.
+        if (res.status === 403) {
+          const body = (await res.json().catch(() => null)) as { code?: string } | null;
+          if (body?.code === "PHONE_VERIFICATION_REQUIRED") {
+            markNeedsVerification(item.id);
+            needsVerification += 1;
+            continue;
+          }
+        }
 
         // 4xx: kalıcı doğrulama hatası — tekrar denemek anlamsız, kuyruktan çıkar.
         if (!res.ok) {
@@ -162,5 +192,5 @@ export async function flushInquiryQueue(): Promise<{
     flushing = false;
   }
 
-  return { sent, failed };
+  return { sent, failed, needsVerification };
 }

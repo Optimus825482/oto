@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { PaymentTxnStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { getPaymentProvider } from "@/lib/adapters/payment";
-import { completePayment } from "@/lib/checkout";
+import { settlePendingPayment } from "@/lib/checkout";
 
 /** 303: iyzico'dan gelen POST sonrası tarayıcı sayfayı GET ile açar. */
 const redirect = (location: string) =>
@@ -26,6 +26,8 @@ export async function POST(req: Request) {
   }
   // Mod değiştiyse eski oturum geçersizdir (test ödemesi canlıda sayılmaz).
   if (payment.provider !== provider.name) return redirect(`${page}?odeme=basarisiz`);
+  // Webhook veya cron daha önce sonuçlandırmış olabilir: no-op.
+  if (payment.status === PaymentTxnStatus.SUCCESS) return redirect(`${page}?odeme=basarili`);
   if (payment.status !== PaymentTxnStatus.PENDING) return redirect(page);
 
   // mockResult yalnızca mock sağlayıcıda ve production dışında dikkate alınır.
@@ -35,22 +37,12 @@ export async function POST(req: Request) {
       : undefined;
 
   try {
-    const result = await provider.retrieve(
-      token,
-      { paymentId: payment.id, amount: payment.amount },
-      mockResult
-    );
-    if (result.status === "SUCCESS") {
-      await completePayment(payment, result.paymentRef);
-      return redirect(`${page}?odeme=basarili`);
-    }
-    if (result.status === "FAILURE") {
-      await prisma.payment.update({
-        where: { id: payment.id },
-        data: { status: PaymentTxnStatus.FAILED },
-      });
-      return redirect(`${page}?odeme=basarisiz`);
-    }
+    const outcome = await settlePendingPayment(payment, provider, {
+      onFailure: "FAILED",
+      mockResult,
+    });
+    if (outcome === "SUCCESS") return redirect(`${page}?odeme=basarili`);
+    if (outcome === "FAILED") return redirect(`${page}?odeme=basarisiz`);
     return redirect(`${page}?odeme=inceleniyor`);
   } catch (err) {
     console.error("Payment verification failed:", err);

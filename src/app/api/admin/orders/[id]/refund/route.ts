@@ -1,22 +1,22 @@
-import { publishChange } from "@/lib/events";
 import { NextResponse } from "next/server";
+import { z } from "zod";
 import { requireRole } from "@/lib/auth";
-import { prisma } from "@/lib/db";
-import { roundMoney } from "@/lib/money";
-import { notifyAsync } from "@/lib/adapters/notifications";
+import { refundOrder } from "@/lib/checkout";
+
+const refundSchema = z
+  .object({
+    /** Boş bırakılırsa kalan tutarın tamamı iade edilir. */
+    amount: z.number().finite().positive("İade tutarı sıfırdan büyük olmalıdır.").optional(),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict();
 
 /**
- * İade onayı: emanet (escrow) tutarını iade eder, siparişi kapatır ve
- * tedarikçi hakedişinden düşer.
- *
- * NOT: Gerçek sağlayıcı (iyzico) iade çağrısı adapter'da henüz yok.
- * Mock/sandbox modda iade yalnızca muhasebe kaydı olarak işlenir;
- * canlıya geçişte provider.refund() eklenmelidir.
+ * İade: iyzico modunda gerçek iyzico iade API'si çağrılır (kısmi/tam),
+ * test (mock) modunda yalnızca muhasebe kaydı yapılır. Tam iadede sipariş
+ * kapatılır ve tedarikçi hakedişinden düşülür. Ayrıntılar: refundOrder().
  */
-export async function POST(
-  _req: Request,
-  context: { params: Promise<{ id: string }> }
-) {
+export async function POST(req: Request, context: { params: Promise<{ id: string }> }) {
   const auth = await requireRole(["ADMIN", "OPERATOR"]);
   if ("error" in auth) {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
@@ -24,86 +24,39 @@ export async function POST(
 
   const { id } = await context.params;
 
-  const order = await prisma.order.findUnique({
-    where: { id },
-    include: { inquiry: true, supplier: true },
-  });
-
-  if (!order) {
-    return NextResponse.json({ error: "Sipariş bulunamadı." }, { status: 404 });
-  }
-  if (order.status === "CANCELLED") {
-    return NextResponse.json(
-      { error: "Bu sipariş zaten iptal/iade edilmiş." },
-      { status: 409 }
-    );
-  }
-  if (order.paymentStatus === "REFUNDED") {
-    return NextResponse.json(
-      { error: "Bu siparişin ödemesi zaten iade edilmiş." },
-      { status: 409 }
-    );
-  }
-  if (order.paymentStatus === "PENDING") {
-    return NextResponse.json(
-      { error: "Ödemesi alınmamış sipariş iade edilemez." },
-      { status: 409 }
-    );
-  }
-
-  const refundAmount = roundMoney(order.customerPrice);
-  const supplierDeduction = order.supplierId ? roundMoney(order.purchasePrice) : 0;
-
-  await prisma.$transaction(async (tx) => {
-    await tx.order.update({
-      where: { id: order.id },
-      data: { paymentStatus: "REFUNDED", status: "CANCELLED" },
-    });
-    await tx.inquiry.update({
-      where: { id: order.inquiryId },
-      data: { status: "CANCELLED" },
-    });
-
-    if (order.supplierId && supplierDeduction > 0) {
-      // Aynı sipariş için ikinci kez düşüm yazılmasın.
-      const existing = await tx.supplierLedgerEntry.findFirst({
-        where: { orderId: order.id, type: "DEDUCTION_DEFECT" },
-        select: { id: true },
-      });
-      if (!existing) {
-        await tx.supplierLedgerEntry.create({
-          data: {
-            supplierId: order.supplierId,
-            orderId: order.id,
-            type: "DEDUCTION_DEFECT",
-            amount: -supplierDeduction,
-            description: `İade — ${order.orderNo}`,
-            status: "SETTLED",
-          },
-        });
-        await tx.supplierProfile.update({
-          where: { id: order.supplierId },
-          data: { balance: { decrement: supplierDeduction } },
-        });
-      }
+  const text = await req.text().catch(() => "");
+  let body: unknown = {};
+  if (text.trim()) {
+    try {
+      body = JSON.parse(text);
+    } catch {
+      return NextResponse.json({ error: "Geçersiz istek gövdesi." }, { status: 400 });
     }
-  });
+  }
+  const parsed = refundSchema.safeParse(body ?? {});
+  if (!parsed.success) {
+    return NextResponse.json(
+      { error: parsed.error.issues[0]?.message || "İade bilgileri geçersiz." },
+      { status: 400 }
+    );
+  }
 
-  publishChange();
+  const actorId = auth.user.userId;
 
   try {
-    notifyAsync({
-      channel: "SMS",
-      recipient: order.inquiry.customerPhone,
-      template: "REFUND_COMPLETED",
-      message: `Sayın Müşterimiz, ${order.orderNo} numaralı siparişinizin iadesi onaylandı. ${refundAmount.toLocaleString(
-        "tr-TR"
-      )} ₺ tutarındaki ödemeniz 3-5 iş günü içinde kartınıza yansıyacaktır.`,
-      relatedInquiryId: order.inquiryId,
+    const result = await refundOrder(id, {
+      amount: parsed.data.amount,
+      reason: parsed.data.reason,
+      actorId,
+      ip: req.headers.get("x-forwarded-for")?.split(",")[0].trim() || undefined,
     });
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
+    }
+    const { ok, ...rest } = result;
+    return NextResponse.json({ ok, ...rest });
   } catch (err) {
-    console.error("Refund notification failed:", err);
+    console.error("Refund failed:", err);
+    return NextResponse.json({ error: "İade işlemi tamamlanamadı." }, { status: 500 });
   }
-
-  return NextResponse.json({ ok: true, refundAmount, supplierDeduction });
 }

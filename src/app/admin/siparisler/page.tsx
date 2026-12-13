@@ -16,6 +16,7 @@ import {
   Truck,
   XCircle,
 } from "lucide-react";
+import { CsvDownloadButton } from "@/components/admin/CsvDownloadButton";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 import { INQUIRY_STATUS_LABELS, formatTRY } from "@/types/domain";
@@ -153,7 +154,11 @@ export default function AdminOrdersPage() {
         type: "success",
         text: `${order.orderNo} için Tek Tip Kargo çıkışı yapıldı (${
           data.cargoLabel?.cargoCode ?? ""
-        }) ve müşteriye SMS gönderildi.`,
+        }) ve müşteriye SMS gönderildi.${
+          data.isSandbox
+            ? ` UYARI: ${data.warning ?? "Kargo entegrasyonu SANDBOX modunda; gönderi kargo firmasına iletilmedi."}`
+            : ""
+        }`,
       });
       await loadOrders();
     } catch {
@@ -233,16 +238,19 @@ export default function AdminOrdersPage() {
           </p>
         </div>
 
+        <div className="flex flex-wrap gap-2 self-start sm:self-auto">
+          <CsvDownloadButton type="orders" />
         <button
           type="button"
           onClick={() => loadOrders()}
-          className="self-start sm:self-auto inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-navy-900 text-sm font-semibold shadow-xs cursor-pointer"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-navy-900 text-sm font-semibold shadow-xs cursor-pointer"
         >
           <RefreshCw
             className={`w-4 h-4 text-orange-500 ${loading ? "animate-spin" : ""}`}
           />
           <span>Yenile</span>
         </button>
+        </div>
       </div>
 
       {/* Search & Feedback */}

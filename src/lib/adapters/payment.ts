@@ -29,8 +29,27 @@ export interface CheckoutSession {
 }
 
 export type CheckoutResult =
-  | { status: "SUCCESS"; paymentRef: string }
+  | { status: "SUCCESS"; paymentRef: string; providerTxnId?: string }
   | { status: "REVIEW" | "FAILURE"; reason: string };
+
+export interface RefundInput {
+  /** Bizim PaymentRefund kaydımızın id'si: iyzico conversationId olarak gider. */
+  refundId: string;
+  /** Payment.providerRef (ör. "IYZ-12345678"). */
+  paymentRef: string;
+  /** iyzico itemTransactions[0].paymentTransactionId (varsa klasik iade API'si). */
+  providerTxnId?: string | null;
+  amount: number;
+  ip: string;
+}
+
+/**
+ * UNKNOWN: istek gönderildi ama sonucu bilinmiyor (zaman aşımı/ağ hatası).
+ * Bu durumda iade iyzico'da gerçekleşmiş olabilir; tekrar denenmemelidir.
+ */
+export type RefundResult =
+  | { status: "SUCCESS"; refundRef: string }
+  | { status: "FAILURE" | "UNKNOWN"; reason: string };
 
 export interface PaymentProvider {
   name: "iyzico" | "mock";
@@ -41,10 +60,14 @@ export interface PaymentProvider {
     expected: { paymentId: string; amount: number },
     mockResult?: string
   ): Promise<CheckoutResult>;
+  /** Kısmi veya tam iade. Mock sağlayıcı para hareketi yapmaz (yalnızca kayıt). */
+  refund(input: RefundInput): Promise<RefundResult>;
 }
 
 const INIT_PATH = "/payment/iyzipos/checkoutform/initialize/auth/ecom";
 const DETAIL_PATH = "/payment/iyzipos/checkoutform/auth/ecom/detail";
+const REFUND_PATH = "/payment/refund";
+const REFUND_V2_PATH = "/v2/payment/refund";
 
 const hmac = (secretKey: string, data: string) =>
   crypto.createHmac("sha256", secretKey).update(data, "utf8").digest("hex");
@@ -66,6 +89,73 @@ export function iyziSignature(secretKey: string, values: (string | number)[]) {
   return hmac(secretKey, values.join(":"));
 }
 
+/** iyzico webhook (merchant notification) gövdesi. */
+export interface IyzicoWebhookPayload {
+  iyziEventType?: string;
+  iyziEventTime?: number;
+  iyziReferenceCode?: string;
+  /** Checkout Form (HPP) bildirimlerinde */
+  iyziPaymentId?: string | number;
+  token?: string;
+  /** API (non-HPP) bildirimlerinde */
+  paymentId?: string | number;
+  paymentConversationId?: string;
+  status?: string;
+  merchantId?: string | number;
+}
+
+const str = (v: unknown) => (v === undefined || v === null ? "" : String(v));
+
+/**
+ * X-IYZ-SIGNATURE-V3: HMAC-SHA256(secretKey, mesaj), hex.
+ * Checkout Form: iyziEventType + iyziPaymentId + token + paymentConversationId + status
+ * Direkt API:    iyziEventType + paymentId + paymentConversationId + status
+ */
+export function iyzicoWebhookSignatures(secretKey: string, p: IyzicoWebhookPayload) {
+  const candidates: string[] = [];
+  if (p.token !== undefined || p.iyziPaymentId !== undefined) {
+    candidates.push(
+      hmac(
+        secretKey,
+        str(p.iyziEventType) +
+          str(p.iyziPaymentId) +
+          str(p.token) +
+          str(p.paymentConversationId) +
+          str(p.status)
+      )
+    );
+  }
+  if (p.paymentId !== undefined) {
+    candidates.push(
+      hmac(
+        secretKey,
+        str(p.iyziEventType) + str(p.paymentId) + str(p.paymentConversationId) + str(p.status)
+      )
+    );
+  }
+  return candidates;
+}
+
+export function verifyIyzicoWebhookSignature(
+  secretKey: string,
+  payload: IyzicoWebhookPayload,
+  signature: string | null | undefined
+): boolean {
+  const given = signature?.trim().toLowerCase();
+  if (!secretKey || !given || !/^[0-9a-f]{64}$/.test(given)) return false;
+  const givenBuf = Buffer.from(given, "hex");
+  return iyzicoWebhookSignatures(secretKey, payload).some((c) =>
+    crypto.timingSafeEqual(Buffer.from(c, "hex"), givenBuf)
+  );
+}
+
+/** iyzico anahtarları tanımlıysa secretKey'i döner (webhook doğrulaması için). */
+export function getIyzicoSecretKey(): string | null {
+  const apiKey = process.env.IYZICO_API_KEY?.trim();
+  const secretKey = process.env.IYZICO_SECRET_KEY?.trim();
+  return apiKey && secretKey ? secretKey : null;
+}
+
 interface IyziResponse {
   status?: string;
   errorMessage?: string;
@@ -80,6 +170,8 @@ interface IyziResponse {
   price?: number;
   fraudStatus?: number;
   signature?: string;
+  itemTransactions?: { paymentTransactionId?: string | number }[];
+  paymentTransactionId?: string | number;
 }
 
 function iyzicoProvider(apiKey: string, secretKey: string): PaymentProvider {
@@ -126,8 +218,9 @@ function iyzicoProvider(apiKey: string, secretKey: string): PaymentProvider {
           id: inquiryCode,
           name: first,
           surname: rest.join(" ") || first,
-          // TC kimlik no toplamıyoruz; canlıya geçmeden iyzico ile teyit edilmeli.
-          identityNumber: "11111111111",
+          // TC kimlik no toplamıyoruz; iyzico zorunlu alan için yer tutucu gönderilir.
+          // Canlıya geçmeden iyzico ile teyit edilmeli; IYZICO_DEFAULT_IDENTITY ile ezilebilir.
+          identityNumber: process.env.IYZICO_DEFAULT_IDENTITY?.trim() || "11111111111",
           email: buyer.email,
           gsmNumber: buyer.phone,
           registrationAddress: buyer.address,
@@ -187,7 +280,61 @@ function iyzicoProvider(apiKey: string, secretKey: string): PaymentProvider {
       if (data.fraudStatus === 0) return { status: "REVIEW", reason: "Ödeme incelemede." };
       if (data.fraudStatus === -1) return { status: "FAILURE", reason: "Ödeme reddedildi." };
 
-      return { status: "SUCCESS", paymentRef: `IYZ-${data.paymentId}` };
+      const txnId = data.itemTransactions?.[0]?.paymentTransactionId;
+      return {
+        status: "SUCCESS",
+        paymentRef: `IYZ-${data.paymentId}`,
+        providerTxnId: txnId !== undefined && txnId !== null ? String(txnId) : undefined,
+      };
+    },
+
+    async refund({ refundId, paymentRef, providerTxnId, amount, ip }) {
+      const paymentId = paymentRef.replace(/^IYZ-/, "");
+      // Tek sepet kalemi olduğu için kalem işlem id'si varsa klasik iade API'si,
+      // yoksa ödeme id'si üzerinden v2 iade API'si kullanılır.
+      const [path, payload] = providerTxnId
+        ? [
+            REFUND_PATH,
+            {
+              locale: "tr",
+              conversationId: refundId,
+              paymentTransactionId: providerTxnId,
+              price: amount,
+              currency: "TRY",
+              ip,
+            },
+          ]
+        : [
+            REFUND_V2_PATH,
+            {
+              locale: "tr",
+              conversationId: refundId,
+              paymentId,
+              price: amount,
+              currency: "TRY",
+              ip,
+            },
+          ];
+
+      let data: IyziResponse;
+      try {
+        data = await call(path, payload);
+      } catch (err) {
+        console.error("iyzico refund request failed", { refundId, err });
+        return {
+          status: "UNKNOWN",
+          reason: "iyzico iade isteğinin sonucu alınamadı. iyzico panelinden kontrol edin.",
+        };
+      }
+      if (data.status !== "success") {
+        return { status: "FAILURE", reason: data.errorMessage || "iyzico iadeyi reddetti." };
+      }
+      if (data.conversationId && data.conversationId !== refundId) {
+        console.error("iyzico refund conversation mismatch", { refundId });
+        return { status: "UNKNOWN", reason: "iyzico iade yanıtı doğrulanamadı." };
+      }
+      const ref = data.paymentTransactionId ?? data.paymentId ?? refundId;
+      return { status: "SUCCESS", refundRef: `IYZ-RF-${ref}` };
     },
   };
 }
@@ -225,6 +372,10 @@ const mockProvider: PaymentProvider = {
       ? { status: "SUCCESS", paymentRef: `MOCK-${token.slice(5, 17).toUpperCase()}` }
       : { status: "FAILURE", reason: "Test ödemesi reddedildi." };
   },
+  async refund({ refundId }) {
+    // Test modunda para hareketi yok: iade yalnızca muhasebe kaydı olarak işlenir.
+    return { status: "SUCCESS", refundRef: `MOCK-RF-${refundId.slice(-10).toUpperCase()}` };
+  },
 };
 
 export function getPaymentProvider(): PaymentProvider {
@@ -236,4 +387,19 @@ export function getPaymentProvider(): PaymentProvider {
     );
   }
   return apiKey && secretKey ? iyzicoProvider(apiKey, secretKey) : mockProvider;
+}
+
+/**
+ * Kayıtlı ödemenin sağlayıcısını döner (iade/mutabakat için). "mock" ödemeler
+ * para hareketi içermediğinden her ortamda kayıt-only mock ile işlenir;
+ * "iyzico" ödemeler için anahtarlar zorunludur.
+ */
+export function getPaymentProviderFor(name: string): PaymentProvider {
+  if (name === "mock") return mockProvider;
+  const apiKey = process.env.IYZICO_API_KEY?.trim();
+  const secretKey = process.env.IYZICO_SECRET_KEY?.trim();
+  if (name !== "iyzico" || !apiKey || !secretKey) {
+    throw new Error(`Ödeme sağlayıcısı kullanılamıyor: ${name}`);
+  }
+  return iyzicoProvider(apiKey, secretKey);
 }

@@ -10,6 +10,7 @@ import { sendNotification } from "@/lib/adapters/notifications";
 import { formatTRY } from "@/types/domain";
 import { getCompanyInfo } from "@/lib/company";
 import { findStockByCodes } from "@/lib/stock";
+import { paymentLinkExpiresAt } from "@/lib/checkout";
 
 const schema = z.object({
   price: z.coerce
@@ -73,6 +74,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     ? crypto.randomBytes(16).toString("hex")
     : null;
 
+  const paymentExpiresAt = paymentToken ? await paymentLinkExpiresAt() : null;
   await withTransaction((tx) =>
     tx.inquiry.update({
       where: { id },
@@ -81,6 +83,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
         selectedOfferId: null,
         marginPercent: null,
         paymentToken,
+        paymentExpiresAt,
         status: "OFFER_SENT",
       },
     })

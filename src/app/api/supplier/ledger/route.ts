@@ -90,5 +90,38 @@ export async function GET(req: Request) {
     createdAt: entry.createdAt,
   }));
 
-  return NextResponse.json({ profile, entries });
+  const summary = await buildLedgerSummary(supplierId, profileRow.balance);
+
+  return NextResponse.json({ profile, entries, summary });
+}
+
+/**
+ * Ödeme özeti (sayfalamadan bağımsız, tüm hareketler üzerinden):
+ *  - pendingTotal: merkezin henüz ödemediği hakediş (profil bakiyesi)
+ *  - paidTotal: yapılan hakediş ödemeleri toplamı
+ *  - earnedTotal / deductionTotal: toplam kazanç ve arızalı iade kesintileri
+ */
+async function buildLedgerSummary(supplierId: string, balance: number) {
+  try {
+    const groups = await prisma.supplierLedgerEntry.groupBy({
+      by: ["type"],
+      where: { supplierId },
+      _sum: { amount: true },
+      _count: { _all: true },
+    });
+    const sumOf = (type: string) =>
+      Math.abs(groups.find((g) => g.type === type)?._sum.amount ?? 0);
+    const countOf = (type: string) =>
+      groups.find((g) => g.type === type)?._count._all ?? 0;
+    return {
+      pendingTotal: Math.max(0, balance),
+      paidTotal: sumOf("PAYOUT_PAID"),
+      payoutCount: countOf("PAYOUT_PAID"),
+      earnedTotal: sumOf("CREDIT_EARNED"),
+      deductionTotal: sumOf("DEDUCTION_DEFECT"),
+    };
+  } catch (err) {
+    console.error("[supplier/ledger] özet hesaplanamadı:", err);
+    return null;
+  }
 }

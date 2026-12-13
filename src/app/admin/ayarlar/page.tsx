@@ -12,6 +12,7 @@ import {
   ScanLine,
   ShieldAlert,
   Truck,
+  TriangleAlert,
 } from "lucide-react";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
@@ -43,6 +44,14 @@ const DEFAULT_INTEGRATIONS: IntegrationSettingsState = {
   vinApiUrl: "",
   vinApiKey: "",
 };
+
+interface SandboxStatus {
+  sms: boolean;
+  whatsapp: boolean;
+}
+
+type SecretKey = "netgsmPassword" | "whatsappApiToken" | "cargoApiKey" | "cargoApiSecret" | "vinApiKey";
+type SecretsConfigured = Partial<Record<SecretKey, boolean>>;
 
 const INTEGRATION_TABS = ["sms", "whatsapp", "cargo", "vin"] as const;
 type IntegrationTab = (typeof INTEGRATION_TABS)[number];
@@ -84,6 +93,7 @@ function SecretField({
   onChange,
   maxLength,
   placeholder,
+  configured,
 }: {
   id: string;
   label: string;
@@ -91,8 +101,11 @@ function SecretField({
   onChange: (next: string) => void;
   maxLength: number;
   placeholder?: string;
+  /** Sunucuda kayıtlı (şifreli) bir değer var mı? */
+  configured?: boolean;
 }) {
   const [visible, setVisible] = useState(false);
+  const isMasked = /^•+$/.test(value);
   return (
     <div>
       <label htmlFor={id} className="block text-xs font-semibold text-slate-700 mb-1.5">
@@ -105,7 +118,12 @@ function SecretField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           maxLength={maxLength}
-          placeholder={placeholder}
+          placeholder={configured ? "Kayıtlı — değiştirmek için yeni değer girin" : placeholder}
+          onFocus={() => {
+            // Maskeyi düzenlemek yerine temiz bir alan aç; boş kalırsa mevcut değer korunur.
+            if (isMasked) onChange("");
+          }}
+          aria-describedby={configured ? `${id}-hint` : undefined}
           autoComplete="new-password"
           className="w-full pl-3.5 pr-11 py-2 rounded-xl border border-slate-300 bg-white text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-orange-500"
         />
@@ -118,6 +136,11 @@ function SecretField({
           {visible ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
         </button>
       </div>
+      {configured && (
+        <p id={`${id}-hint`} className="mt-1 text-[11px] text-slate-500">
+          Şifreli olarak kayıtlı. Boş bırakırsanız mevcut değer korunur.
+        </p>
+      )}
     </div>
   );
 }
@@ -132,6 +155,19 @@ export default function AdminSettingsPage() {
   } | null>(null);
 
   const [userRole, setUserRole] = useState<string | null>(null);
+  const [sandbox, setSandbox] = useState<SandboxStatus | null>(null);
+  const [secretsConfigured, setSecretsConfigured] = useState<SecretsConfigured>({});
+
+  const applyIntegrationResponse = useCallback((data: unknown) => {
+    const d = data as {
+      integrations?: IntegrationSettingsState;
+      sandbox?: SandboxStatus;
+      secretsConfigured?: SecretsConfigured;
+    } | null;
+    if (d?.integrations) setIntegrations(d.integrations);
+    if (d?.sandbox) setSandbox(d.sandbox);
+    if (d?.secretsConfigured) setSecretsConfigured(d.secretsConfigured);
+  }, []);
 
   const [activeIntegrationTab, setActiveIntegrationTab] =
     useState<IntegrationTab>("sms");
@@ -144,10 +180,7 @@ export default function AdminSettingsPage() {
         fetch("/api/admin/integrations", { cache: "no-store" }),
       ]);
       if (integrationsRes.ok) {
-        const data = await integrationsRes.json();
-        if (data?.integrations) {
-          setIntegrations(data.integrations);
-        }
+        applyIntegrationResponse(await integrationsRes.json());
       }
       if (meRes.ok) {
         const meData = await meRes.json();
@@ -156,7 +189,7 @@ export default function AdminSettingsPage() {
     } finally {
       setLoadingSettings(false);
     }
-  }, []);
+  }, [applyIntegrationResponse]);
 
   useEffect(() => {
     loadSettings();
@@ -181,9 +214,7 @@ export default function AdminSettingsPage() {
         });
         return;
       }
-      if (data?.integrations) {
-        setIntegrations(data.integrations);
-      }
+      applyIntegrationResponse(data);
       setIntegrationsFeedback({
         type: "success",
         text: "Entegrasyon ayarları başarıyla kaydedildi.",
@@ -218,6 +249,30 @@ export default function AdminSettingsPage() {
           </p>
         </div>
       </div>
+
+      {sandbox && (sandbox.sms || sandbox.whatsapp) && (
+        <div
+          role="alert"
+          className="rounded-2xl border-2 border-amber-400 bg-amber-50 px-5 py-4 flex items-start gap-3"
+        >
+          <TriangleAlert className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" aria-hidden="true" />
+          <div className="text-sm text-amber-900">
+            <p className="font-extrabold tracking-wide">SANDBOX MOD: gerçek mesaj gitmiyor</p>
+            <p className="mt-1">
+              {sandbox.sms && sandbox.whatsapp
+                ? "SMS ve WhatsApp"
+                : sandbox.sms
+                ? "SMS"
+                : "WhatsApp"}{" "}
+              bildirimleri sağlayıcı yapılandırılmadığı için müşterilere iletilmiyor; yalnızca
+              bildirim kaydına &quot;SANDBOX&quot; olarak işleniyor. Gerçek gönderim için aşağıdan
+              {sandbox.sms ? " Netgsm (sağlayıcı: Netgsm, kullanıcı kodu, şifre, başlık)" : ""}
+              {sandbox.sms && sandbox.whatsapp ? " ve" : ""}
+              {sandbox.whatsapp ? " WhatsApp API URL + token" : ""} bilgilerini girin.
+            </p>
+          </div>
+        </div>
+      )}
 
       {/* Panel: Entegrasyonlar */}
       <div>
@@ -338,6 +393,7 @@ export default function AdminSettingsPage() {
                     id="int-netgsm-password"
                     label="Netgsm şifresi"
                     value={integrations.netgsmPassword}
+                    configured={secretsConfigured.netgsmPassword}
                     onChange={(val) =>
                       setIntegrations((s) => ({ ...s, netgsmPassword: val }))
                     }
@@ -408,6 +464,7 @@ export default function AdminSettingsPage() {
                     id="int-whatsapp-token"
                     label="API token"
                     value={integrations.whatsappApiToken}
+                    configured={secretsConfigured.whatsappApiToken}
                     onChange={(val) =>
                       setIntegrations((s) => ({ ...s, whatsappApiToken: val }))
                     }
@@ -459,6 +516,7 @@ export default function AdminSettingsPage() {
                     id="int-cargo-key"
                     label="API key"
                     value={integrations.cargoApiKey}
+                    configured={secretsConfigured.cargoApiKey}
                     onChange={(val) =>
                       setIntegrations((s) => ({ ...s, cargoApiKey: val }))
                     }
@@ -468,6 +526,7 @@ export default function AdminSettingsPage() {
                     id="int-cargo-secret"
                     label="API secret"
                     value={integrations.cargoApiSecret}
+                    configured={secretsConfigured.cargoApiSecret}
                     onChange={(val) =>
                       setIntegrations((s) => ({ ...s, cargoApiSecret: val }))
                     }
@@ -519,6 +578,7 @@ export default function AdminSettingsPage() {
                     id="int-vin-key"
                     label="API anahtarı"
                     value={integrations.vinApiKey}
+                    configured={secretsConfigured.vinApiKey}
                     onChange={(val) =>
                       setIntegrations((s) => ({ ...s, vinApiKey: val }))
                     }

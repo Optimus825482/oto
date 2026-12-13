@@ -1,19 +1,33 @@
-import { getIntegrationSettings, type IntegrationSettingsDTO } from "@/lib/settings";
+import {
+  getIntegrationSettings,
+  isNetgsmReady,
+  type IntegrationSettingsDTO,
+} from "@/lib/settings";
 
 /**
  * SMS sağlayıcı arayüzü. Entegrasyon ayarlarında (DB veya .env) Netgsm
- * yapılandırılmadıysa mesajlar gönderilmez, yalnızca sunucu loguna yazılır.
+ * yapılandırılmadıysa mesaj GÖNDERİLMEZ; sonuç açıkça "SANDBOX" olarak
+ * döner ve NotificationLog'a bu şekilde işlenir (sessiz başarı yok).
  */
-export type SmsStatus = "SENT" | "FAILED" | "SANDBOX_SENT";
+export type SmsStatus = "SENT" | "FAILED" | "SANDBOX";
 
-interface SmsProvider {
-  send(phone: string, message: string): Promise<SmsStatus>;
+export interface SmsSendResult {
+  status: SmsStatus;
+  /** FAILED/SANDBOX durumunda açıklama. */
+  error?: string;
 }
 
-const consoleProvider: SmsProvider = {
+export const SMS_SANDBOX_REASON =
+  "SANDBOX MOD: SMS sağlayıcı (Netgsm) yapılandırılmadığı için gerçek mesaj gönderilmedi.";
+
+interface SmsProvider {
+  send(phone: string, message: string): Promise<SmsSendResult>;
+}
+
+const sandboxProvider: SmsProvider = {
   async send(phone, message) {
-    console.log(`[SMS sandbox] ${phone}: ${message}`);
-    return "SANDBOX_SENT";
+    console.warn(`[SMS SANDBOX — gerçek mesaj gitmedi] ${phone}: ${message}`);
+    return { status: "SANDBOX", error: SMS_SANDBOX_REASON };
   },
 };
 
@@ -41,30 +55,30 @@ function createNetgsmProvider(settings: IntegrationSettingsDTO): SmsProvider {
         signal: AbortSignal.timeout(8000),
       });
       const data = (await res.json().catch(() => null)) as { code?: string } | null;
-      if (res.ok && data?.code === "00") return "SENT";
-      console.error(`[SMS] Netgsm hata: HTTP ${res.status}, kod ${data?.code ?? "-"}`);
-      return "FAILED";
+      if (res.ok && data?.code === "00") return { status: "SENT" };
+      const error = `Netgsm hata: HTTP ${res.status}, kod ${data?.code ?? "-"}`;
+      console.error(`[SMS] ${error}`);
+      return { status: "FAILED", error };
     },
   };
 }
 
-export async function sendSms(phone: string, message: string): Promise<SmsStatus> {
-  const settings = await getIntegrationSettings();
-  const netgsmReady = Boolean(
-    settings.netgsmUserCode && settings.netgsmPassword && settings.netgsmHeader
-  );
-  if (settings.smsProvider === "netgsm" && !netgsmReady) {
-    console.warn("[SMS] Netgsm seçili ancak kullanıcı kodu/şifre/başlık eksik; sandbox kullanılıyor.");
-  }
-
-  const provider =
-    settings.smsProvider === "netgsm" && netgsmReady
-      ? createNetgsmProvider(settings)
-      : consoleProvider;
+export async function sendSms(phone: string, message: string): Promise<SmsSendResult> {
   try {
+    const settings = await getIntegrationSettings();
+    const netgsmReady = isNetgsmReady(settings);
+    if (settings.smsProvider === "netgsm" && !netgsmReady) {
+      console.warn(
+        "[SMS] Netgsm seçili ancak kullanıcı kodu/şifre/başlık eksik; SANDBOX moduna düşüldü."
+      );
+    }
+    const provider = netgsmReady ? createNetgsmProvider(settings) : sandboxProvider;
     return await provider.send(phone, message);
   } catch (err) {
     console.error("[SMS] gönderim hatası:", err);
-    return "FAILED";
+    return {
+      status: "FAILED",
+      error: err instanceof Error ? err.message.slice(0, 300) : "Bilinmeyen SMS hatası",
+    };
   }
 }

@@ -6,53 +6,25 @@ import {
   SESSION_COOKIE_NAME,
   verifyPassword,
 } from "@/lib/auth";
+import { getClientIp, recordAudit } from "@/lib/audit";
+import { isRateLimited, registerRateLimitHit, resetRateLimit } from "@/lib/rate-limit";
 
 const loginSchema = z.object({
   email: z.string().trim().email("Geçerli bir e-posta adresi giriniz."),
   password: z.string().min(1, "Şifre alanı zorunludur."),
 });
 
-// NOT: Bu rate limit bellek içidir ve yalnızca tek instance/process için geçerlidir.
-// Uygulama birden fazla instance ile çalıştırılırsa paylaşılan bir store (ör. Redis) gerekir.
+// Kalıcı (DB tabanlı) rate limit: restart ve çoklu instance'a dayanıklı.
+// Hem IP+e-posta hem de yalnız IP için (parola püskürtme saldırılarına karşı) sayaç tutulur.
 const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_FAILURES = 5;
+const RATE_LIMIT_MAX_FAILURES_PER_IP = 30;
 // Kullanıcı bulunamadığında da bcrypt.compare çalıştırarak timing farkını azaltır.
 const DUMMY_PASSWORD_HASH =
   "$2b$10$yMpJNC17Q8supYjJeLxZ5exdlgT9jxq3j53Orzm02zAzLK/B5Ck7q";
 
-interface LoginAttempt {
-  count: number;
-  windowStart: number;
-}
-
-const loginAttempts = new Map<string, LoginAttempt>();
-
-function pruneLoginAttempts(now: number): void {
-  for (const [key, attempt] of loginAttempts) {
-    if (now - attempt.windowStart >= RATE_LIMIT_WINDOW_MS) {
-      loginAttempts.delete(key);
-    }
-  }
-}
-
-function isRateLimited(key: string, now: number): boolean {
-  const attempt = loginAttempts.get(key);
-  if (!attempt) return false;
-  if (now - attempt.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    loginAttempts.delete(key);
-    return false;
-  }
-  return attempt.count >= RATE_LIMIT_MAX_FAILURES;
-}
-
-function registerLoginFailure(key: string, now: number): void {
-  const attempt = loginAttempts.get(key);
-  if (!attempt || now - attempt.windowStart >= RATE_LIMIT_WINDOW_MS) {
-    loginAttempts.set(key, { count: 1, windowStart: now });
-    return;
-  }
-  attempt.count += 1;
-}
+const ACCOUNT_LIMIT = { max: RATE_LIMIT_MAX_FAILURES, windowMs: RATE_LIMIT_WINDOW_MS };
+const IP_LIMIT = { max: RATE_LIMIT_MAX_FAILURES_PER_IP, windowMs: RATE_LIMIT_WINDOW_MS };
 
 export async function POST(req: Request) {
   let body: unknown;
@@ -74,13 +46,17 @@ export async function POST(req: Request) {
   }
 
   const email = parsed.data.email.trim().toLowerCase();
-  const forwardedFor = req.headers.get("x-forwarded-for");
-  const ip = forwardedFor?.split(",")[0].trim() || "local";
-  const rateLimitKey = `${ip}:${email}`;
-  const now = Date.now();
+  const ip = getClientIp(req) || "local";
+  const rateLimitKey = `login:${ip}:${email}`;
+  const ipRateLimitKey = `login-ip:${ip}`;
+  const now = new Date();
 
-  pruneLoginAttempts(now);
-  if (isRateLimited(rateLimitKey, now)) {
+  const [accountLimited, ipLimited] = await Promise.all([
+    isRateLimited(rateLimitKey, ACCOUNT_LIMIT, now),
+    isRateLimited(ipRateLimitKey, IP_LIMIT, now),
+  ]);
+  if (accountLimited || ipLimited) {
+    // Engellenen denemeler denetim kaydına yazılmaz (saldırı anında tabloyu şişirmemek için).
     return NextResponse.json(
       {
         error:
@@ -89,6 +65,21 @@ export async function POST(req: Request) {
       { status: 429 }
     );
   }
+
+  const registerLoginFailure = async (reason: string, userId?: string) => {
+    await Promise.all([
+      registerRateLimitHit(rateLimitKey, ACCOUNT_LIMIT, now),
+      registerRateLimitHit(ipRateLimitKey, IP_LIMIT, now),
+      recordAudit({
+        actor: userId ? { userId, email } : { email },
+        action: "LOGIN_FAILURE",
+        entity: "User",
+        entityId: userId ?? null,
+        after: { email, reason },
+        request: req,
+      }),
+    ]);
+  };
 
   const user = await prisma.user.findUnique({
     where: { email },
@@ -107,7 +98,7 @@ export async function POST(req: Request) {
   if (!user) {
     // Kullanıcı yoksa da hash karşılaştırması yaparak yanıt süresini benzer tut.
     await verifyPassword(parsed.data.password, DUMMY_PASSWORD_HASH);
-    registerLoginFailure(rateLimitKey, now);
+    await registerLoginFailure("USER_NOT_FOUND");
     return NextResponse.json(
       { error: "E-posta adresi veya şifre hatalı." },
       { status: 401 }
@@ -116,7 +107,7 @@ export async function POST(req: Request) {
 
   if (!user.isActive) {
     await verifyPassword(parsed.data.password, user.passwordHash);
-    registerLoginFailure(rateLimitKey, now);
+    await registerLoginFailure("USER_INACTIVE", user.id);
     return NextResponse.json(
       { error: "Hesabınız devre dışı bırakılmıştır." },
       { status: 401 }
@@ -128,14 +119,21 @@ export async function POST(req: Request) {
     user.passwordHash
   );
   if (!passwordValid) {
-    registerLoginFailure(rateLimitKey, now);
+    await registerLoginFailure("INVALID_PASSWORD", user.id);
     return NextResponse.json(
       { error: "E-posta adresi veya şifre hatalı." },
       { status: 401 }
     );
   }
 
-  loginAttempts.delete(rateLimitKey);
+  await resetRateLimit(rateLimitKey);
+  await recordAudit({
+    actor: { userId: user.id, email: user.email, role: user.role },
+    action: "LOGIN_SUCCESS",
+    entity: "User",
+    entityId: user.id,
+    request: req,
+  });
 
   const token = await createSessionToken({
     userId: user.id,
@@ -143,6 +141,7 @@ export async function POST(req: Request) {
     fullName: user.fullName,
     role: user.role,
     supplierId: user.supplierProfile?.id ?? null,
+    tokenVersion: user.tokenVersion ?? 0,
   });
 
   const response = NextResponse.json({

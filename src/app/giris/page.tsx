@@ -17,6 +17,7 @@ import {
   Sparkles,
   UserCheck,
 } from "lucide-react";
+import { ForgotPasswordPanel } from "@/components/auth/ForgotPasswordPanel";
 
 type DemoAccount = {
   label: string;
@@ -69,6 +70,7 @@ export default function GirisPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [selectedDemo, setSelectedDemo] = useState<string | null>(null);
+  const [showForgot, setShowForgot] = useState(false);
 
   function fillDemoCredentials(account: DemoAccount) {
     setEmail(account.email);
@@ -176,6 +178,12 @@ export default function GirisPage() {
               </div>
             </div>
 
+            {showForgot ? (
+              <ForgotPasswordPanel
+                initialEmail={email}
+                onBack={() => setShowForgot(false)}
+              />
+            ) : (
             <form onSubmit={handleSubmit} className="p-6 space-y-5">
               {error && (
                 <div
@@ -263,7 +271,20 @@ export default function GirisPage() {
                 )}
               </button>
 
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setError(null);
+                    setShowForgot(true);
+                  }}
+                  className="text-sm font-semibold text-navy-900 hover:text-orange-600 underline-offset-4 hover:underline cursor-pointer"
+                >
+                  Şifremi unuttum
+                </button>
+              </div>
             </form>
+            )}
           </section>
 
           {/* Sağ: Hızlı Demo Girişi Paneli — yalnızca demo modunda */}

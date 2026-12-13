@@ -2,11 +2,17 @@
 
 import React, { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
-import { DEFAULT_COMPANY_INFO, type CompanyInfo } from "@/lib/company-info";
+import {
+  DEFAULT_COMPANY_INFO,
+  DEFAULT_COMPANY_TAX_INFO,
+  type CompanyAdminInfo,
+} from "@/lib/company-info";
 import { AdminBackLink } from "@/components/admin/AdminBackLink";
 import { AdminBreadcrumb } from "@/components/admin/AdminBreadcrumb";
 
-const FIELDS: { key: keyof CompanyInfo; label: string; type?: string; required?: boolean }[] = [
+type Field = { key: keyof CompanyAdminInfo; label: string; type?: string; required?: boolean; placeholder?: string };
+
+const FIELDS: Field[] = [
   { key: "companyName", label: "Firma Adı", required: true },
   { key: "companyAddress", label: "Adres", required: true },
   { key: "companyPhone", label: "Telefon", type: "tel", required: true },
@@ -14,8 +20,18 @@ const FIELDS: { key: keyof CompanyInfo; label: string; type?: string; required?:
   { key: "workingHours", label: "Çalışma Saatleri" },
 ];
 
+/** E-fatura düzenleyen bilgileri: boşken e-fatura kesimi reddedilir. */
+const TAX_FIELDS: Field[] = [
+  { key: "companyLegalTitle", label: "Ticari Unvan (fatura üzerindeki tam unvan)", placeholder: "Örn. Örnek Otomotiv Elektronik Tic. Ltd. Şti." },
+  { key: "companyTaxOffice", label: "Vergi Dairesi" },
+  { key: "companyTaxNumber", label: "VKN (10 hane) / TCKN (11 hane)", placeholder: "0000000000" },
+];
+
 export default function CompanyPage() {
-  const [form, setForm] = useState<CompanyInfo>(DEFAULT_COMPANY_INFO);
+  const [form, setForm] = useState<CompanyAdminInfo>({
+    ...DEFAULT_COMPANY_INFO,
+    ...DEFAULT_COMPANY_TAX_INFO,
+  });
   const [loaded, setLoaded] = useState(false);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null);
@@ -25,11 +41,32 @@ export default function CompanyPage() {
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error);
-        setForm(data.company);
+        setForm({ ...DEFAULT_COMPANY_TAX_INFO, ...data.company });
         setLoaded(true);
       })
       .catch(() => setMessage({ ok: false, text: "Firma bilgileri alınamadı." }));
   }, []);
+
+  const taxInfoComplete =
+    form.companyLegalTitle.trim().length >= 3 &&
+    form.companyTaxOffice.trim().length >= 2 &&
+    /^\d{10,11}$/.test(form.companyTaxNumber.replace(/\s/g, ""));
+
+  function renderField(f: Field) {
+    return (
+      <label key={f.key} className="block text-xs font-semibold text-slate-600">
+        {f.label}
+        <input
+          type={f.type ?? "text"}
+          required={f.required}
+          placeholder={f.placeholder}
+          value={form[f.key]}
+          onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
+          className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+        />
+      </label>
+    );
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -66,23 +103,23 @@ export default function CompanyPage() {
           <span>Firma Bilgileri</span>
         </h1>
         <p className="mt-1 text-sm text-slate-500">
-          Sitenin alt kısmında, müşteri mesajlarında ve tedarikçi sevk
-          etiketlerinde kullanılır.
+          Sitenin alt kısmında, müşteri mesajlarında, tedarikçi sevk
+          etiketlerinde ve e-faturada (satıcı bilgisi) kullanılır.
         </p>
       </div>
       <form onSubmit={handleSubmit} className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
-        {FIELDS.map((f) => (
-          <label key={f.key} className="block text-xs font-semibold text-slate-600">
-            {f.label}
-            <input
-              type={f.type ?? "text"}
-              required={f.required}
-              value={form[f.key]}
-              onChange={(e) => setForm((prev) => ({ ...prev, [f.key]: e.target.value }))}
-              className="mt-1 block w-full rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
-            />
-          </label>
-        ))}
+        {FIELDS.map(renderField)}
+        <fieldset className="mt-2 space-y-3 rounded-xl border border-slate-200 p-3">
+          <legend className="px-1 text-xs font-bold uppercase tracking-wider text-slate-500">
+            E-Fatura Satıcı Bilgileri
+          </legend>
+          {!taxInfoComplete && (
+            <p role="note" className="rounded-lg bg-amber-50 border border-amber-200 px-3 py-2 text-xs font-medium text-amber-900">
+              Ticari unvan, vergi dairesi ve VKN/TCKN girilmeden e-fatura kesilemez.
+            </p>
+          )}
+          {TAX_FIELDS.map(renderField)}
+        </fieldset>
         <div className="flex items-center gap-3">
           <button
             type="submit"

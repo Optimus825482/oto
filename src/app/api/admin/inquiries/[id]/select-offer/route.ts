@@ -8,6 +8,7 @@ import { prisma } from "@/lib/db";
 import { roundMoney } from "@/lib/money";
 import { calculateCustomerPrice } from "@/lib/pricing";
 import { formatTRY } from "@/types/domain";
+import { paymentLinkExpiresAt } from "@/lib/checkout";
 import {
   buildCustomerQuoteSms,
   notifyAsync,
@@ -123,6 +124,7 @@ export async function POST(
         marginPercent: pricing.marginPercent,
         customerOfferPrice: roundMoney(pricing.customerPrice),
         paymentToken,
+        paymentExpiresAt: await paymentLinkExpiresAt(),
         status: "OFFER_SENT",
       },
     });

@@ -1,4 +1,4 @@
-const CACHE_NAME = "obp-pwa-v4";
+const CACHE_NAME = "obp-pwa-v5";
 const IS_LOCALHOST =
   self.location.hostname === "localhost" ||
   self.location.hostname === "127.0.0.1";
@@ -67,6 +67,19 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() => caches.match(request))
+    );
+    return;
+  }
+
+  // Kişisel / hassas sayfalar: asla önbelleğe yazılmaz (network-only, çevrimdışıysa /offline)
+  if (
+    request.mode === "navigate" &&
+    ["/teklif", "/takip", "/sertifika", "/tedarikci"].some(
+      (p) => url.pathname === p || url.pathname.startsWith(p + "/")
+    )
+  ) {
+    event.respondWith(
+      fetch(request).catch(() => caches.match("/offline"))
     );
     return;
   }

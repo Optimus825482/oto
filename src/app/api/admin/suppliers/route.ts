@@ -19,7 +19,7 @@ const createSupplierSchema = z.object({
   district: z.string().trim().optional(),
   taxNumber: z.string().trim().optional(),
   iban: z.string().trim().optional(),
-  isApproved: z.boolean().default(true),
+  isApproved: z.boolean().default(false),
 });
 
 function getPagination(req?: Request) {

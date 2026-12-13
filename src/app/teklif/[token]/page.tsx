@@ -70,6 +70,7 @@ export default function OfferPaymentPage() {
   const [email, setEmail] = useState("");
   const [city, setCity] = useState("");
 
+  const [contractAccepted, setContractAccepted] = useState(false);
   const [paying, setPaying] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
@@ -117,6 +118,12 @@ export default function OfferPaymentPage() {
   async function handleSubmitPayment(e: React.FormEvent) {
     e.preventDefault();
     setPayError(null);
+    if (!contractAccepted) {
+      setPayError(
+        "Devam etmek için mesafeli satış sözleşmesini ve ön bilgilendirme formunu onaylamanız gerekir."
+      );
+      return;
+    }
 
     const errors: Record<string, string> = {};
     if (fullName.trim().length < 2) {
@@ -724,9 +731,52 @@ export default function OfferPaymentPage() {
                 )}
               </div>
 
+              <label
+                htmlFor="contract-accepted"
+                className="flex items-start gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 cursor-pointer"
+              >
+                <input
+                  id="contract-accepted"
+                  type="checkbox"
+                  required
+                  checked={contractAccepted}
+                  onChange={(e) => setContractAccepted(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-orange-500 cursor-pointer"
+                />
+                <span className="text-xs leading-relaxed text-slate-700">
+                  <Link
+                    href="/mesafeli-satis"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-bold text-orange-700 underline"
+                  >
+                    Mesafeli satış sözleşmesi ve ön bilgilendirme formunu
+                  </Link>{" "}
+                  okudum, kabul ediyorum.{" "}
+                  <Link
+                    href="/iade-kosullari"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-orange-700 underline"
+                  >
+                    İade koşulları
+                  </Link>{" "}
+                  ve{" "}
+                  <Link
+                    href="/kvkk"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="font-semibold text-orange-700 underline"
+                  >
+                    KVKK aydınlatma metni
+                  </Link>
+                  .
+                </span>
+              </label>
+
               <button
                 type="submit"
-                disabled={paying}
+                disabled={paying || !contractAccepted}
                 className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] flex items-center justify-center gap-2 cursor-pointer"
               >
                 {paying ? (

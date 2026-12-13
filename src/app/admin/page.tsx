@@ -17,6 +17,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { INQUIRY_STATUS_LABELS } from "@/types/domain";
+import { AdminAlertsCard } from "@/components/admin/AdminAlertsCard";
 import dynamic from "next/dynamic";
 import { toast } from "sonner";
 
@@ -316,6 +317,8 @@ export default function AdminHomePage() {
         </div>
       ) : kpis ? (
         <>
+          <AdminAlertsCard />
+
           {/* Ana metrikler */}
           <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             {[

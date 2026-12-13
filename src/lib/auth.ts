@@ -12,6 +12,8 @@ export interface SessionPayload {
   fullName: string;
   role: UserRole;
   supplierId?: string | null;
+  /** User.tokenVersion ile eşleşmeli; şifre değişince/tüm oturumlar kapatılınca artar. */
+  tokenVersion?: number;
 }
 
 function getJwtSecret(): Uint8Array {
@@ -69,6 +71,8 @@ export async function verifySessionToken(
       role: payload.role as UserRole,
       supplierId:
         typeof payload.supplierId === "string" ? payload.supplierId : null,
+      tokenVersion:
+        typeof payload.tokenVersion === "number" ? payload.tokenVersion : 0,
     };
   } catch {
     return null;
@@ -97,6 +101,7 @@ export async function requireRole(
     select: {
       role: true,
       isActive: true,
+      tokenVersion: true,
       supplierProfile: { select: { id: true } },
     },
   });
@@ -110,6 +115,13 @@ export async function requireRole(
   if (!dbUser.isActive) {
     return { error: "Hesabınız pasif durumda.", status: 401 };
   }
+  // Şifre değişikliği / "tüm oturumları kapat" sonrası eski JWT'ler geçersizdir.
+  if ((dbUser.tokenVersion ?? 0) !== (session.tokenVersion ?? 0)) {
+    return {
+      error: "Oturumunuz sonlandırıldı. Lütfen tekrar giriş yapın.",
+      status: 401,
+    };
+  }
   if (!allowedRoles.includes(dbUser.role)) {
     return { error: "Bu işlem için yetkiniz bulunmuyor.", status: 403 };
   }
@@ -118,7 +130,26 @@ export async function requireRole(
     ...session,
     role: dbUser.role,
     supplierId: dbUser.supplierProfile?.id ?? null,
+    tokenVersion: dbUser.tokenVersion ?? 0,
   };
 
   return { user };
 }
+
+/** Oturum çerezinin ortak ayarları (login, şifre değişimi vb. aynı değerleri kullanır). */
+export const SESSION_COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: 60 * 60 * 24 * 7,
+  secure: process.env.NODE_ENV === "production",
+};
+
+/** Tüm roller (oturum sahibi herkes) için requireRole kısayolu. */
+export const ALL_ROLES: UserRole[] = [
+  "ADMIN",
+  "OPERATOR",
+  "TECHNICIAN",
+  "SUPPLIER",
+  "CUSTOMER",
+];

@@ -24,7 +24,11 @@ import {
   ReceiptText,
   Search,
   Sparkles,
+  RotateCcw,
+  ScrollText,
   Store,
+  UserCog,
+  Users,
 } from "lucide-react";
 
 const ITEMS = [
@@ -34,6 +38,8 @@ const ITEMS = [
       { label: "Kontrol Paneli", href: "/admin", icon: LayoutDashboard },
       { label: "Talepler", href: "/admin/talepler", icon: Inbox },
       { label: "Siparişler", href: "/admin/siparisler", icon: PackageCheck },
+      { label: "İadeler", href: "/admin/iadeler", icon: RotateCcw },
+      { label: "Müşteriler", href: "/admin/musteriler", icon: Users },
       { label: "Test Lab", href: "/admin/test-lab", icon: FlaskConical },
       { label: "Tedarikçiler", href: "/admin/tedarikciler", icon: Building2 },
       { label: "Ürün & Stok", href: "/admin/urunler", icon: Store },
@@ -99,6 +105,12 @@ const ITEMS = [
       { label: "Firma Bilgileri", href: "/admin/firma", icon: Contact },
       { label: "Entegrasyonlar", href: "/admin/ayarlar", icon: Plug },
       { label: "Ek Hizmetler", href: "/admin/ek-hizmetler", icon: Sparkles },
+      { label: "Kullanıcılar", href: "/admin/kullanicilar", icon: UserCog },
+      {
+        label: "Denetim Kaydı",
+        href: "/admin/denetim-kaydi",
+        icon: ScrollText,
+      },
     ],
   },
 ] as const;
