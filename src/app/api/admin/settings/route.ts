@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
@@ -7,6 +8,7 @@ import { auditDiff, recordAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
+// Kısmi güncelleme: anahtarlar tek alanla anında kaydedilebilsin.
 const updateSettingsSchema = z.object({
   enableCoreExchange: z.boolean(),
   coreDepositAmount: z.number().finite().min(0, "Depozito tutarı negatif olamaz.").max(100000),
@@ -18,7 +20,7 @@ const updateSettingsSchema = z.object({
   vinProgrammingAskInInquiry: z.boolean().optional(),
   enableB2bDealers: z.boolean(),
   b2bDiscountPercent: z.number().finite().min(0, "İskonto oranı 0 ile 100 arasında olmalıdır.").max(100, "İskonto oranı %100'ü geçemez."),
-});
+}).partial();
 
 export async function GET() {
   const auth = await requireRole(["ADMIN", "OPERATOR"]);
@@ -85,6 +87,10 @@ export async function PATCH(req: Request) {
       b2bDiscountPercent: data.b2bDiscountPercent,
     },
   });
+
+  // Vitrin ve teklif sayfaları eski ayarla servis edilmesin.
+  revalidatePath("/");
+  revalidatePath("/teklif/[token]", "page");
 
   const diff = auditDiff({ ...before }, { ...data });
   if (diff.after && Object.keys(diff.after).length > 0) {

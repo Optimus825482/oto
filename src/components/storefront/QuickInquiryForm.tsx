@@ -194,7 +194,7 @@ export function QuickInquiryForm({
     let cancelled = false;
     async function loadServiceSettings() {
       try {
-        const res = await fetch("/api/settings/public");
+        const res = await fetch("/api/settings/public", { cache: "no-store" });
         if (!res.ok) return;
         const data = await res.json();
         if (!cancelled) setServiceSettings(data.settings ?? null);

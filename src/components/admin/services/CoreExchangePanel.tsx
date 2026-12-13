@@ -82,6 +82,35 @@ export function CoreExchangePanel() {
     };
   }, []);
 
+  /** Anahtarlar Kaydet'e basmadan anında kaydedilir; hata olursa eski değere döner. */
+  async function toggleNow(
+    key: "enableCoreExchange" | "coreExchangeAskInInquiry",
+    value: boolean,
+    okMessage: string
+  ) {
+    if (!settings) return;
+    const previous = settings[key];
+    setSettings((current) => (current ? { ...current, [key]: value } : current));
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [key]: value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Ayar kaydedilemedi.");
+      // Yalnızca ilgili anahtarı sunucudaki değerle eşitle (yazılmamış diğer
+      // form alanları ezilmesin).
+      setSettings((current) =>
+        current ? { ...current, [key]: data.settings[key] } : current
+      );
+      toast.success(okMessage);
+    } catch (err) {
+      setSettings((current) => (current ? { ...current, [key]: previous } : current));
+      toast.error(err instanceof Error ? err.message : "Bağlantı hatası: ayar kaydedilemedi.");
+    }
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!settings) return;
@@ -134,8 +163,10 @@ export function CoreExchangePanel() {
             <ToggleSwitch
               checked={settings.enableCoreExchange}
               onChange={(value) =>
-                setSettings((current) =>
-                  current ? { ...current, enableCoreExchange: value } : current
+                void toggleNow(
+                  "enableCoreExchange",
+                  value,
+                  value ? "Hizmet aktif edildi, sitede göründü." : "Hizmet pasife alındı, siteden kaldırıldı."
                 )
               }
               label="Eski beyin iadesi modülünü aktif et"
@@ -201,11 +232,7 @@ export function CoreExchangePanel() {
                   <ToggleSwitch
                     checked={settings.coreExchangeAskInInquiry}
                     onChange={(value) =>
-                      setSettings((current) =>
-                        current
-                          ? { ...current, coreExchangeAskInInquiry: value }
-                          : current
-                      )
+                      void toggleNow("coreExchangeAskInInquiry", value, "Talep formu ayarı kaydedildi.")
                     }
                     label="Talep formunda eski beyin iadesi sorulsun"
                   />

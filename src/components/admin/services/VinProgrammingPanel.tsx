@@ -82,6 +82,35 @@ export function VinProgrammingPanel() {
     };
   }, []);
 
+  /** Anahtarlar Kaydet'e basmadan anında kaydedilir; hata olursa eski değere döner. */
+  async function toggleNow(
+    key: "enableVinProgramming" | "vinProgrammingAskInInquiry",
+    value: boolean,
+    okMessage: string
+  ) {
+    if (!settings) return;
+    const previous = settings[key];
+    setSettings((current) => (current ? { ...current, [key]: value } : current));
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ [key]: value }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || "Ayar kaydedilemedi.");
+      // Yalnızca ilgili anahtarı sunucudaki değerle eşitle (yazılmamış diğer
+      // form alanları ezilmesin).
+      setSettings((current) =>
+        current ? { ...current, [key]: data.settings[key] } : current
+      );
+      toast.success(okMessage);
+    } catch (err) {
+      setSettings((current) => (current ? { ...current, [key]: previous } : current));
+      toast.error(err instanceof Error ? err.message : "Bağlantı hatası: ayar kaydedilemedi.");
+    }
+  }
+
   async function handleSave(e: React.FormEvent) {
     e.preventDefault();
     if (!settings) return;
@@ -134,8 +163,10 @@ export function VinProgrammingPanel() {
             <ToggleSwitch
               checked={settings.enableVinProgramming}
               onChange={(value) =>
-                setSettings((current) =>
-                  current ? { ...current, enableVinProgramming: value } : current
+                void toggleNow(
+                  "enableVinProgramming",
+                  value,
+                  value ? "Hizmet aktif edildi, sitede göründü." : "Hizmet pasife alındı, siteden kaldırıldı."
                 )
               }
               label="Şase programlama modülünü aktif et"
@@ -202,11 +233,7 @@ export function VinProgrammingPanel() {
                   <ToggleSwitch
                     checked={settings.vinProgrammingAskInInquiry}
                     onChange={(value) =>
-                      setSettings((current) =>
-                        current
-                          ? { ...current, vinProgrammingAskInInquiry: value }
-                          : current
-                      )
+                      void toggleNow("vinProgrammingAskInInquiry", value, "Talep formu ayarı kaydedildi.")
                     }
                     label="Talep formunda şase programlama sorulsun"
                   />
