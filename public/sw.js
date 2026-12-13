@@ -1,4 +1,4 @@
-const CACHE_NAME = "obp-pwa-v3";
+const CACHE_NAME = "obp-pwa-v4";
 const IS_LOCALHOST =
   self.location.hostname === "localhost" ||
   self.location.hostname === "127.0.0.1";
@@ -41,6 +41,9 @@ self.addEventListener("fetch", (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
+
+  // Development: service worker hiçbir isteğe karışmasın (HMR eski bundle servis etmesin)
+  if (IS_LOCALHOST) return;
 
   // Never cache private/auth/admin/supplier API responses
   if (
@@ -85,16 +88,6 @@ self.addEventListener("fetch", (event) => {
           return caches.match("/offline");
         })
     );
-    return;
-  }
-
-  // On localhost development, skip caching Next.js dev chunks & pages so hot-reload never serves stale bundles
-  if (IS_LOCALHOST) {
-    if (request.mode === "navigate") {
-      event.respondWith(
-        fetch(request).catch(() => caches.match("/offline"))
-      );
-    }
     return;
   }
 

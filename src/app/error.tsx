@@ -13,6 +13,10 @@ export default function Error({
 }) {
   useEffect(() => {
     console.error(error);
+    // Deploy sonrası eski chunk 404'ü: tekrar denemek yerine yeni build'e geç.
+    if (/Loading (CSS )?chunk|ChunkLoadError/i.test(error?.message ?? "")) {
+      window.location.reload();
+    }
   }, [error]);
 
   return (

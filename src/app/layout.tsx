@@ -4,6 +4,7 @@ import Script from "next/script";
 import { cache } from "react";
 import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
 import { PwaProvider } from "@/components/pwa/PwaProvider";
+import { ChunkReloadGuard } from "@/components/pwa/ChunkReloadGuard";
 import { BrandSplash } from "@/components/ui/BrandSplash";
 import { getGrowthToolSettings, getSeoSettings } from "@/lib/settings";
 import "./globals.css";
@@ -157,6 +158,7 @@ export default async function RootLayout({
             }}
           />
         )}
+        <ChunkReloadGuard />
         <PwaProvider>
           <BrandSplash />
           {children}
