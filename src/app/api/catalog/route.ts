@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { PartCategory, type Prisma } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { normalizePartCode } from "@/lib/vin";
+import { searchExternalParts } from "@/lib/adapters/oem-search";
 
 const VALID_CATEGORIES = new Set<string>(Object.values(PartCategory));
 
@@ -51,6 +52,29 @@ export async function GET(req: Request) {
     }
 
     where.OR = orConditions;
+  }
+
+  // Harici sağlayıcı (ayarlıysa) önceliklidir; sonuç yoksa/erişilemezse yerel katalog.
+  if (q && page === 1 && !category && !brand) {
+    const external = await searchExternalParts(q);
+    if (external) {
+      const items = external.slice(0, limit).map((p, i) => ({
+        id: `ext-${i}-${normalizePartCode(p.oemCode)}`,
+        oemCode: p.oemCode,
+        normalizedCode: normalizePartCode(p.oemCode),
+        name: p.name ?? null,
+        brand: p.brand ?? "",
+        model: p.model ?? "",
+        yearRange: p.yearRange ?? null,
+        crossRefCodes: p.crossRefCodes ?? [],
+        imageUrl: p.imageUrl ?? null,
+        source: "external" as const,
+      }));
+      return NextResponse.json(
+        { items, total: items.length, page: 1, limit, totalPages: 1, source: "external" },
+        { headers: { "Cache-Control": "public, max-age=15, stale-while-revalidate=60" } }
+      );
+    }
   }
 
   const [items, total] = await Promise.all([

@@ -30,6 +30,9 @@ interface IntegrationSettingsState {
   cargoApiSecret: string;
   vinApiUrl: string;
   vinApiKey: string;
+  oemProvider: string;
+  oemApiUrl: string;
+  oemApiKey: string;
   einvoiceProvider: string;
   einvoiceApiUrl: string;
   einvoiceApiKey: string;
@@ -55,6 +58,9 @@ const DEFAULT_INTEGRATIONS: IntegrationSettingsState = {
   cargoApiSecret: "",
   vinApiUrl: "",
   vinApiKey: "",
+  oemProvider: "local",
+  oemApiUrl: "",
+  oemApiKey: "",
   einvoiceProvider: "sandbox",
   einvoiceApiUrl: "",
   einvoiceApiKey: "",
@@ -79,12 +85,13 @@ type SecretKey =
   | "cargoApiKey"
   | "cargoApiSecret"
   | "vinApiKey"
+  | "oemApiKey"
   | "einvoiceApiKey"
   | "parasutClientSecret"
   | "parasutPassword";
 type SecretsConfigured = Partial<Record<SecretKey, boolean>>;
 
-const INTEGRATION_TABS = ["sms", "whatsapp", "cargo", "vin", "einvoice"] as const;
+const INTEGRATION_TABS = ["sms", "whatsapp", "cargo", "vin", "oem", "einvoice"] as const;
 type IntegrationTab = (typeof INTEGRATION_TABS)[number];
 
 const INTEGRATION_TAB_LABELS: Record<IntegrationTab, string> = {
@@ -92,6 +99,7 @@ const INTEGRATION_TAB_LABELS: Record<IntegrationTab, string> = {
   whatsapp: "WhatsApp",
   cargo: "Kargo (EWB)",
   vin: "OEM & VIN",
+  oem: "Parça Arama (sase.tr)",
   einvoice: "E-Fatura",
 };
 
@@ -663,6 +671,80 @@ export default function AdminSettingsPage() {
                     maxLength={500}
                   />
                 </div>
+              </div>
+
+              {/* Parça Arama (sase.tr) */}
+              <div
+                role="tabpanel"
+                id="integration-tabpanel-oem"
+                aria-labelledby="integration-tab-oem"
+                hidden={activeIntegrationTab !== "oem"}
+                className="rounded-2xl border border-slate-200 p-5 space-y-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-navy-950 text-white flex items-center justify-center shrink-0">
+                    <ScanLine className="w-5 h-5 text-orange-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-navy-900">OEM &amp; Parça Adı Arama Sağlayıcısı</h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      Seçilen sağlayıcı önceliklidir; ulaşılamazsa yerel katalog kullanılır.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label
+                      htmlFor="int-oem-provider"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      Sağlayıcı
+                    </label>
+                    <select
+                      id="int-oem-provider"
+                      value={integrations.oemProvider}
+                      onChange={(e) =>
+                        setIntegrations((s) => ({ ...s, oemProvider: e.target.value }))
+                      }
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      <option value="local">Yerel katalog (varsayılan)</option>
+                      <option value="sase">sase.tr</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="int-oem-url"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      API URL
+                    </label>
+                    <input
+                      id="int-oem-url"
+                      type="url"
+                      value={integrations.oemApiUrl}
+                      onChange={(e) =>
+                        setIntegrations((s) => ({ ...s, oemApiUrl: e.target.value }))
+                      }
+                      maxLength={200}
+                      placeholder="https://"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    />
+                  </div>
+                  <SecretField
+                    id="int-oem-key"
+                    label="API anahtarı"
+                    value={integrations.oemApiKey}
+                    configured={secretsConfigured.oemApiKey}
+                    onChange={(val) =>
+                      setIntegrations((s) => ({ ...s, oemApiKey: val }))
+                    }
+                    maxLength={500}
+                  />
+                </div>
+                <p className="text-[11px] text-slate-500">
+                  sase.tr API dokümanı alınana kadar sağlayıcı seçilse bile arama otomatik olarak yerel kataloğa düşer.
+                </p>
               </div>
 
               {/* E-Fatura */}

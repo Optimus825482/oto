@@ -47,6 +47,14 @@ const updateIntegrationsSchema = z.object({
   parasutUsername: z.string().trim().max(200, "Paraşüt kullanıcı adı en fazla 200 karakter olabilir.").optional(),
   parasutPassword: z.string().max(500, "Paraşüt şifresi en fazla 500 karakter olabilir.").optional(),
   parasutCompanyId: z.string().trim().max(100, "Paraşüt firma numarası en fazla 100 karakter olabilir.").optional(),
+  oemProvider: z.enum(["local", "sase"], { message: "OEM sağlayıcı local veya sase olmalıdır." }).optional(),
+  oemApiUrl: z
+    .string()
+    .trim()
+    .max(200, "OEM API adresi en fazla 200 karakter olabilir.")
+    .regex(/^(https:\/\/\S+)?$/, "OEM API adresi https:// ile başlamalıdır.")
+    .optional(),
+  oemApiKey: z.string().max(500, "OEM API anahtarı en fazla 500 karakter olabilir.").optional(),
   clearSecrets: z.array(z.enum(SECRET_INTEGRATION_FIELDS)).max(20).optional(),
 });
 

@@ -140,6 +140,10 @@ export interface IntegrationSettingsDTO {
   parasutUsername: string;
   parasutPassword: string;
   parasutCompanyId: string;
+  /** OEM/parça arama sağlayıcısı: "local" (CatalogPart) veya "sase". */
+  oemProvider: string;
+  oemApiUrl: string;
+  oemApiKey: string;
 }
 
 /**
@@ -157,6 +161,7 @@ export const SECRET_INTEGRATION_FIELDS = [
   "einvoiceApiKey",
   "parasutClientSecret",
   "parasutPassword",
+  "oemApiKey",
 ] as const satisfies readonly (keyof IntegrationSettingsDTO)[];
 
 export type SecretIntegrationField = (typeof SECRET_INTEGRATION_FIELDS)[number];
@@ -192,6 +197,9 @@ function integrationEnvFallback(): IntegrationSettingsDTO {
     parasutUsername: env.PARASUT_USERNAME || "",
     parasutPassword: env.PARASUT_PASSWORD || "",
     parasutCompanyId: env.PARASUT_COMPANY_ID || "",
+    oemProvider: env.OEM_PROVIDER || "local",
+    oemApiUrl: env.OEM_API_URL || "",
+    oemApiKey: env.OEM_API_KEY || "",
   };
 }
 
@@ -231,6 +239,9 @@ export function resolveIntegrationSettings(
     parasutUsername: pick("parasutUsername"),
     parasutPassword: pick("parasutPassword"),
     parasutCompanyId: pick("parasutCompanyId"),
+    oemProvider: pick("oemProvider"),
+    oemApiUrl: pick("oemApiUrl"),
+    oemApiKey: pick("oemApiKey"),
   };
 }
 
