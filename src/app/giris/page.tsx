@@ -299,6 +299,16 @@ export default function GirisPage() {
                   Kayıt olun
                 </Link>
               </p>
+
+              <p className="text-center text-xs leading-relaxed text-slate-500">
+                Talep sorgulamak için hesap gerekmez.{" "}
+                <Link
+                  href="/takip"
+                  className="font-semibold text-navy-900 hover:text-orange-600 underline underline-offset-4"
+                >
+                  Takip kodunuzla sorgulayın
+                </Link>
+              </p>
             </form>
             )}
           </section>
