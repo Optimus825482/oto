@@ -49,7 +49,7 @@ const EMPTY_CONTENT: Record<ContentKey, string> = {
   "hero.badges": "",
   "catalog.title": "",
   "catalog.subtitle": "",
-  "maintenance.enabled": "1",
+  "maintenance.enabled": "0",
   "maintenance.title": "",
   "maintenance.message": "",
 };
@@ -193,8 +193,7 @@ export default function PageContentAdminPage() {
               <span className="block text-xs font-normal text-slate-600">
                 Açıkken ziyaretçiler “Kısa bir süre sonra yayındayız” sayfasını
                 görür. Admin paneli, giriş ve tedarikçi paneli çalışmaya devam
-                eder. Varsayılan: kapalı (yayına almak için işareti kaldırıp
-                kaydedin).
+                eder. Varsayılan: yayında.
               </span>
             </span>
           </label>

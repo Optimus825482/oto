@@ -26,18 +26,18 @@ export function resetMaintenanceCache() {
 }
 
 /**
- * Uygulama geçici olarak kapalı mı? Kayıt yoksa VARSAYILAN: kapalı (açık
- * "0" değeri yazılana kadar). DB okunamazsa siteyi düşürmemek için açık sayılır.
+ * Uygulama geçici olarak kapalı mı? Kayıt yoksa VARSAYILAN: yayında (kapatmak için
+ * "1" yazılır). DB okunamazsa siteyi düşürmemek için açık sayılır.
  */
 export async function isMaintenanceMode(): Promise<boolean> {
   const now = Date.now();
   if (cache && now - cache.at < TTL_MS) return cache.value;
-  let value = true;
+  let value = false;
   try {
     const row = await prisma.siteContent.findUnique({
       where: { key: "maintenance.enabled" },
     });
-    value = row ? row.value.trim() !== "0" : true;
+    value = row ? row.value.trim() !== "0" : false;
   } catch {
     value = false;
   }
