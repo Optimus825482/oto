@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { roundMoney } from "@/lib/money";
+import { normalizePartCode } from "@/lib/vin";
 import { saveImagesFromDataUrls } from "@/lib/images";
 import { productUpdateSchema } from "@/lib/products";
 
@@ -84,7 +85,10 @@ export async function PATCH(
     data: {
       ...(data.name !== undefined ? { name: data.name } : {}),
       ...(data.oemCode !== undefined
-        ? { oemCode: data.oemCode || null }
+        ? {
+            oemCode: data.oemCode || null,
+            normalizedCode: data.oemCode ? normalizePartCode(data.oemCode) || null : null,
+          }
         : {}),
       ...(data.brand !== undefined ? { brand: data.brand } : {}),
       ...(data.model !== undefined ? { model: data.model || null } : {}),

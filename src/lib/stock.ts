@@ -15,15 +15,16 @@ export async function findStockByCodes(
   const codes = Array.from(new Set(normalizedCodes.filter(Boolean)));
   if (codes.length === 0) return result;
 
-  const rows = await prisma.stockItem.findMany({
-    where: { normalizedCode: { in: codes }, quantity: { gt: 0 } },
+  const rows = await prisma.product.findMany({
+    where: { normalizedCode: { in: codes }, stockQty: { gt: 0 } },
   });
   for (const row of rows) {
+    if (!row.normalizedCode) continue;
     const current = result.get(row.normalizedCode);
-    if (current) current.quantity += row.quantity;
+    if (current) current.quantity += row.stockQty;
     else
       result.set(row.normalizedCode, {
-        quantity: row.quantity,
+        quantity: row.stockQty,
         brand: row.brand,
         category: row.category,
         condition: row.condition,
