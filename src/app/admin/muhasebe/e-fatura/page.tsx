@@ -262,8 +262,8 @@ export default function EInvoicePage() {
               <span>
                 &quot;Sandbox / Taslak&quot; işaretli faturalar e-fatura entegratörü
                 yapılandırılmadan oluşturuldu ve GİB&apos;e iletilmedi. Gerçek
-                kesim için sunucuda EINVOICE_PROVIDER, EINVOICE_API_URL ve
-                EINVOICE_API_KEY tanımlanmalıdır.
+                kesim için Admin &gt; Entegrasyonlar &gt; E-Fatura sekmesinden
+                entegratör bilgilerini girin.
               </span>
             </div>
           )}

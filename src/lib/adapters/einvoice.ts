@@ -1,4 +1,5 @@
 import type { InvoiceType, Prisma } from "@prisma/client";
+import type { IntegrationSettingsDTO } from "@/lib/settings";
 import { roundMoney } from "@/lib/money";
 import { createNilveraProvider, createParasutProvider } from "@/lib/adapters/einvoice-providers";
 
@@ -13,8 +14,9 @@ import { createNilveraProvider, createParasutProvider } from "@/lib/adapters/ein
  *   4 hane yıl + 9 hane sıra = 16 karakter). Sayaç, entegratör çağrısıyla
  *   aynı transaction içinde artar; entegratör hata verirse sayaç geri
  *   alınır, numara boşluğu oluşmaz.
- * - Entegratör .env ile seçilir (EINVOICE_PROVIDER, EINVOICE_API_URL,
- *   EINVOICE_API_KEY). Anahtar yoksa SANDBOX sağlayıcı kullanılır: fatura
+ * - Entegratör Admin > Entegrasyonlar > E-Fatura sekmesinden seçilir; boş
+ *   alanlar .env'e (EINVOICE_*, PARASUT_*) düşer (bkz. einvoiceEnv).
+ *   Anahtar yoksa SANDBOX sağlayıcı kullanılır: fatura
  *   "TASLAK" seri numarasıyla (TSL…) kaydedilir ve isSandbox=true döner;
  *   GİB'e hiçbir şey iletilmez.
  */
@@ -351,6 +353,34 @@ export interface ResolvedEInvoiceProvider {
   warning: string | null;
 }
 
+const EINVOICE_ENV_KEYS = {
+  einvoiceProvider: "EINVOICE_PROVIDER",
+  einvoiceApiUrl: "EINVOICE_API_URL",
+  einvoiceApiKey: "EINVOICE_API_KEY",
+  einvoiceSeries: "EINVOICE_SERIES",
+  einvoiceSellerCity: "EINVOICE_SELLER_CITY",
+  einvoiceSellerDistrict: "EINVOICE_SELLER_DISTRICT",
+  parasutClientId: "PARASUT_CLIENT_ID",
+  parasutClientSecret: "PARASUT_CLIENT_SECRET",
+  parasutUsername: "PARASUT_USERNAME",
+  parasutPassword: "PARASUT_PASSWORD",
+  parasutCompanyId: "PARASUT_COMPANY_ID",
+} as const satisfies Partial<Record<keyof IntegrationSettingsDTO, string>>;
+
+/** Admin ayarlarını (DB, yoksa .env) adaptörün okuduğu env biçimine çevirir. */
+export function einvoiceEnv(
+  settings: Pick<IntegrationSettingsDTO, keyof typeof EINVOICE_ENV_KEYS>,
+  env: NodeJS.ProcessEnv = process.env
+): NodeJS.ProcessEnv {
+  const merged: NodeJS.ProcessEnv = { ...env };
+  for (const [field, name] of Object.entries(EINVOICE_ENV_KEYS)) {
+    merged[name] = settings[field as keyof typeof EINVOICE_ENV_KEYS];
+  }
+  return merged;
+}
+
+const SETTINGS_HINT = "Admin > Entegrasyonlar > E-Fatura sekmesinden tamamlayın.";
+
 export function resolveEInvoiceProvider(
   env: NodeJS.ProcessEnv = process.env,
   fetchImpl?: typeof fetch
@@ -363,14 +393,14 @@ export function resolveEInvoiceProvider(
     return {
       provider: createSandboxEInvoiceProvider(),
       warning:
-        "E-fatura entegratörü yapılandırılmadı (EINVOICE_PROVIDER=sandbox). Fatura TASLAK olarak kaydedildi, GİB'e iletilmedi.",
+        `E-fatura entegratörü yapılandırılmadı (sandbox). Fatura TASLAK olarak kaydedildi, GİB'e iletilmedi. ${SETTINGS_HINT}`,
     };
   }
   const missingEnv = (vars: string[], label: string): ResolvedEInvoiceProvider => {
     console.warn(`[E-FATURA] ${label} seçili ancak ${vars.join("/")} eksik; sandbox kullanılıyor.`);
     return {
       provider: createSandboxEInvoiceProvider(),
-      warning: `E-fatura entegratörü ${label} seçili ancak ${vars.join(", ")} eksik. Fatura TASLAK olarak kaydedildi, GİB'e iletilmedi.`,
+      warning: `E-fatura entegratörü ${label} seçili ancak ${vars.join(", ")} eksik. Fatura TASLAK olarak kaydedildi, GİB'e iletilmedi. ${SETTINGS_HINT}`,
     };
   };
   if (name === "nilvera") {
@@ -414,7 +444,7 @@ export function resolveEInvoiceProvider(
     console.warn(`[E-FATURA] "${name}" seçili ancak EINVOICE_API_URL/EINVOICE_API_KEY eksik; sandbox kullanılıyor.`);
     return {
       provider: createSandboxEInvoiceProvider(),
-      warning: `E-fatura entegratörü "${name}" seçili ancak API adresi/anahtarı eksik. Fatura TASLAK olarak kaydedildi, GİB'e iletilmedi.`,
+      warning: `E-fatura entegratörü "${name}" seçili ancak API adresi/anahtarı eksik. Fatura TASLAK olarak kaydedildi, GİB'e iletilmedi. ${SETTINGS_HINT}`,
     };
   }
   return {

@@ -9,6 +9,7 @@ import {
   invoiceSeriesFor,
   issueInvoiceInTransaction,
   resolveEInvoiceProvider,
+  einvoiceEnv,
   validateSeller,
   type EInvoiceSeller,
 } from "@/lib/adapters/einvoice";
@@ -308,5 +309,35 @@ describe("nilvera / parasut adapters", () => {
     expect(r.invoiceNo).toBe("GIB2026000000007");
     expect(r.providerRef).toBe("sales_invoices:2");
     expect(seen.some((s) => s.startsWith("POST /v4/5/e_archives"))).toBe(true);
+  });
+});
+
+describe("einvoiceEnv: admin ayarları", () => {
+  const settings = {
+    einvoiceProvider: "nilvera",
+    einvoiceApiUrl: "",
+    einvoiceApiKey: "db-key",
+    einvoiceSeries: "abc",
+    einvoiceSellerCity: "",
+    einvoiceSellerDistrict: "",
+    parasutClientId: "",
+    parasutClientSecret: "",
+    parasutUsername: "",
+    parasutPassword: "",
+    parasutCompanyId: "",
+  };
+
+  it("ayarlar env'in önüne geçer: sağlayıcı ve seri", () => {
+    const env = einvoiceEnv(settings, envOf({ EINVOICE_PROVIDER: "sandbox", EINVOICE_SERIES: "ZZZ" }));
+    const resolved = resolveEInvoiceProvider(env);
+    expect(resolved.provider.name).toBe("nilvera");
+    expect(resolved.warning).toBeNull();
+    expect(invoiceSeriesFor(false, env)).toBe("ABC");
+  });
+
+  it("eksik Paraşüt bilgisi taslağa düşer ve ayar ekranını gösterir", () => {
+    const resolved = resolveEInvoiceProvider(einvoiceEnv({ ...settings, einvoiceProvider: "parasut" }, envOf()));
+    expect(resolved.provider.isSandbox).toBe(true);
+    expect(resolved.warning).toMatch(/Entegrasyonlar/);
   });
 });

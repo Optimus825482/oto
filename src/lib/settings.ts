@@ -129,6 +129,17 @@ export interface IntegrationSettingsDTO {
   cargoApiSecret: string;
   vinApiUrl: string;
   vinApiKey: string;
+  einvoiceProvider: string;
+  einvoiceApiUrl: string;
+  einvoiceApiKey: string;
+  einvoiceSeries: string;
+  einvoiceSellerCity: string;
+  einvoiceSellerDistrict: string;
+  parasutClientId: string;
+  parasutClientSecret: string;
+  parasutUsername: string;
+  parasutPassword: string;
+  parasutCompanyId: string;
 }
 
 /**
@@ -143,6 +154,9 @@ export const SECRET_INTEGRATION_FIELDS = [
   "cargoApiKey",
   "cargoApiSecret",
   "vinApiKey",
+  "einvoiceApiKey",
+  "parasutClientSecret",
+  "parasutPassword",
 ] as const satisfies readonly (keyof IntegrationSettingsDTO)[];
 
 export type SecretIntegrationField = (typeof SECRET_INTEGRATION_FIELDS)[number];
@@ -167,6 +181,17 @@ function integrationEnvFallback(): IntegrationSettingsDTO {
     cargoApiSecret: "",
     vinApiUrl: env.NHTSA_VPIC_URL || "https://vpic.nhtsa.dot.gov/api/vehicles",
     vinApiKey: env.NHTSA_VPIC_API_KEY || "",
+    einvoiceProvider: env.EINVOICE_PROVIDER || "sandbox",
+    einvoiceApiUrl: env.EINVOICE_API_URL || "",
+    einvoiceApiKey: env.EINVOICE_API_KEY || "",
+    einvoiceSeries: env.EINVOICE_SERIES || "",
+    einvoiceSellerCity: env.EINVOICE_SELLER_CITY || "",
+    einvoiceSellerDistrict: env.EINVOICE_SELLER_DISTRICT || "",
+    parasutClientId: env.PARASUT_CLIENT_ID || "",
+    parasutClientSecret: env.PARASUT_CLIENT_SECRET || "",
+    parasutUsername: env.PARASUT_USERNAME || "",
+    parasutPassword: env.PARASUT_PASSWORD || "",
+    parasutCompanyId: env.PARASUT_COMPANY_ID || "",
   };
 }
 
@@ -195,6 +220,17 @@ export function resolveIntegrationSettings(
     cargoApiSecret: pick("cargoApiSecret"),
     vinApiUrl: pick("vinApiUrl"),
     vinApiKey: pick("vinApiKey"),
+    einvoiceProvider: pick("einvoiceProvider"),
+    einvoiceApiUrl: pick("einvoiceApiUrl"),
+    einvoiceApiKey: pick("einvoiceApiKey"),
+    einvoiceSeries: pick("einvoiceSeries"),
+    einvoiceSellerCity: pick("einvoiceSellerCity"),
+    einvoiceSellerDistrict: pick("einvoiceSellerDistrict"),
+    parasutClientId: pick("parasutClientId"),
+    parasutClientSecret: pick("parasutClientSecret"),
+    parasutUsername: pick("parasutUsername"),
+    parasutPassword: pick("parasutPassword"),
+    parasutCompanyId: pick("parasutCompanyId"),
   };
 }
 

@@ -3,10 +3,12 @@ import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getCompanyAdminInfo } from "@/lib/company";
+import { getIntegrationSettings } from "@/lib/settings";
 import {
   buildBuyer,
   EInvoiceConflictError,
   EInvoiceProviderError,
+  einvoiceEnv,
   issueInvoiceInTransaction,
   resolveEInvoiceProvider,
   validateSeller,
@@ -64,7 +66,8 @@ export async function POST(
     return NextResponse.json({ error: buyerCheck.error }, { status: 422 });
   }
 
-  const { provider, warning } = resolveEInvoiceProvider();
+  const env = einvoiceEnv(await getIntegrationSettings());
+  const { provider, warning } = resolveEInvoiceProvider(env);
 
   try {
     const invoice = await prisma.$transaction(
@@ -78,6 +81,7 @@ export async function POST(
           buyer: buyerCheck.buyer,
           provider,
           warning,
+          env,
         }),
       { maxWait: 10_000, timeout: 30_000 }
     );

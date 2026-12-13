@@ -28,6 +28,17 @@ const base: IntegrationSettingsDTO = {
   cargoApiSecret: "",
   vinApiUrl: "",
   vinApiKey: "",
+  einvoiceProvider: "sandbox",
+  einvoiceApiUrl: "",
+  einvoiceApiKey: "",
+  einvoiceSeries: "",
+  einvoiceSellerCity: "",
+  einvoiceSellerDistrict: "",
+  parasutClientId: "",
+  parasutClientSecret: "",
+  parasutUsername: "",
+  parasutPassword: "",
+  parasutCompanyId: "",
 };
 
 describe("entegrasyon sırlarının şifrelenmesi", () => {
@@ -108,5 +119,37 @@ describe("entegrasyon sırlarının şifrelenmesi", () => {
     expect(call.update.netgsmPassword).toMatch(/^enc:v1:/); // eski düz "pw" yükseltildi
     expect(JSON.stringify(result)).not.toContain("tok-123");
     expect(result.changedFields).toEqual(["whatsappApiToken"]);
+  });
+});
+
+describe("e-fatura entegrasyon ayarları", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("SETTINGS_ENCRYPTION_KEY", "settings-test-key");
+    vi.stubEnv("EINVOICE_PROVIDER", "nilvera");
+    vi.stubEnv("EINVOICE_API_KEY", "env-key");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("DB boşsa .env, doluysa DB kazanır", async () => {
+    mockPrisma.systemSetting.findUnique.mockResolvedValue({ einvoiceProvider: "", einvoiceApiKey: "" });
+    expect(await getIntegrationSettings()).toMatchObject({ einvoiceProvider: "nilvera", einvoiceApiKey: "env-key" });
+    mockPrisma.systemSetting.findUnique.mockResolvedValue({
+      einvoiceProvider: "parasut",
+      einvoiceApiKey: encryptSecret("db-key"),
+    });
+    expect(await getIntegrationSettings()).toMatchObject({ einvoiceProvider: "parasut", einvoiceApiKey: "db-key" });
+  });
+
+  it("e-fatura sırları maskelenir ve şifreli yazılır", async () => {
+    const secrets = { einvoiceApiKey: "s-api", parasutClientSecret: "s-client", parasutPassword: "s-pass" };
+    const view = buildAdminIntegrationView({ ...base, ...secrets });
+    expect(JSON.stringify(view)).not.toMatch(/s-api|s-client|s-pass/);
+    const { data } = buildIntegrationUpdate(secrets, null);
+    for (const [key, value] of Object.entries(secrets)) {
+      const stored = data[key as keyof typeof secrets];
+      expect(isEncryptedSecret(stored)).toBe(true);
+      expect(decryptSecret(stored!)).toBe(value);
+    }
   });
 });

@@ -8,6 +8,7 @@ import {
   MessageCircle,
   MessageSquare,
   Plug,
+  Receipt,
   Save,
   ScanLine,
   ShieldAlert,
@@ -29,6 +30,17 @@ interface IntegrationSettingsState {
   cargoApiSecret: string;
   vinApiUrl: string;
   vinApiKey: string;
+  einvoiceProvider: string;
+  einvoiceApiUrl: string;
+  einvoiceApiKey: string;
+  einvoiceSeries: string;
+  einvoiceSellerCity: string;
+  einvoiceSellerDistrict: string;
+  parasutClientId: string;
+  parasutClientSecret: string;
+  parasutUsername: string;
+  parasutPassword: string;
+  parasutCompanyId: string;
 }
 
 const DEFAULT_INTEGRATIONS: IntegrationSettingsState = {
@@ -43,6 +55,17 @@ const DEFAULT_INTEGRATIONS: IntegrationSettingsState = {
   cargoApiSecret: "",
   vinApiUrl: "",
   vinApiKey: "",
+  einvoiceProvider: "sandbox",
+  einvoiceApiUrl: "",
+  einvoiceApiKey: "",
+  einvoiceSeries: "",
+  einvoiceSellerCity: "",
+  einvoiceSellerDistrict: "",
+  parasutClientId: "",
+  parasutClientSecret: "",
+  parasutUsername: "",
+  parasutPassword: "",
+  parasutCompanyId: "",
 };
 
 interface SandboxStatus {
@@ -50,10 +73,18 @@ interface SandboxStatus {
   whatsapp: boolean;
 }
 
-type SecretKey = "netgsmPassword" | "whatsappApiToken" | "cargoApiKey" | "cargoApiSecret" | "vinApiKey";
+type SecretKey =
+  | "netgsmPassword"
+  | "whatsappApiToken"
+  | "cargoApiKey"
+  | "cargoApiSecret"
+  | "vinApiKey"
+  | "einvoiceApiKey"
+  | "parasutClientSecret"
+  | "parasutPassword";
 type SecretsConfigured = Partial<Record<SecretKey, boolean>>;
 
-const INTEGRATION_TABS = ["sms", "whatsapp", "cargo", "vin"] as const;
+const INTEGRATION_TABS = ["sms", "whatsapp", "cargo", "vin", "einvoice"] as const;
 type IntegrationTab = (typeof INTEGRATION_TABS)[number];
 
 const INTEGRATION_TAB_LABELS: Record<IntegrationTab, string> = {
@@ -61,7 +92,51 @@ const INTEGRATION_TAB_LABELS: Record<IntegrationTab, string> = {
   whatsapp: "WhatsApp",
   cargo: "Kargo (EWB)",
   vin: "OEM & VIN",
+  einvoice: "E-Fatura",
 };
+
+function TextField({
+  id,
+  label,
+  value,
+  onChange,
+  hint,
+  type = "text",
+  maxLength,
+  placeholder,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (next: string) => void;
+  hint?: string;
+  type?: "text" | "url";
+  maxLength: number;
+  placeholder?: string;
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="block text-xs font-semibold text-slate-700 mb-1.5">
+        {label}
+      </label>
+      <input
+        id={id}
+        type={type}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        maxLength={maxLength}
+        placeholder={placeholder}
+        aria-describedby={hint ? `${id}-hint` : undefined}
+        className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-orange-500"
+      />
+      {hint && (
+        <p id={`${id}-hint`} className="mt-1 text-[11px] text-slate-500">
+          {hint}
+        </p>
+      )}
+    </div>
+  );
+}
 
 function handleTabKeyDown<T extends string>(
   e: React.KeyboardEvent<HTMLDivElement>,
@@ -230,6 +305,9 @@ export default function AdminSettingsPage() {
   }
 
   const isAdmin = userRole === "ADMIN";
+  const einvoiceProvider = integrations.einvoiceProvider;
+  const setField = (key: keyof IntegrationSettingsState) => (value: string) =>
+    setIntegrations((s) => ({ ...s, [key]: value }));
 
   return (
     <div className="space-y-6">
@@ -245,7 +323,7 @@ export default function AdminSettingsPage() {
             <span>Entegrasyonlar</span>
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            SMS, WhatsApp, kargo ve VIN servis bağlantılarını yönetin.
+            SMS, WhatsApp, kargo, VIN ve e-fatura servis bağlantılarını yönetin.
           </p>
         </div>
       </div>
@@ -584,6 +662,154 @@ export default function AdminSettingsPage() {
                     }
                     maxLength={500}
                   />
+                </div>
+              </div>
+
+              {/* E-Fatura */}
+              <div
+                role="tabpanel"
+                id="integration-tabpanel-einvoice"
+                aria-labelledby="integration-tab-einvoice"
+                hidden={activeIntegrationTab !== "einvoice"}
+                className="rounded-2xl border border-slate-200 p-5 space-y-4"
+              >
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-navy-950 text-white flex items-center justify-center shrink-0">
+                    <Receipt className="w-5 h-5 text-orange-400" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-navy-900">E-Fatura</h3>
+                    <p className="text-xs text-slate-600 mt-0.5">
+                      e-Fatura / e-Arşiv entegratörü (Nilvera veya Paraşüt). Satıcı unvanı ve VKN Firma
+                      Bilgileri ekranından alınır.
+                    </p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="sm:col-span-2">
+                    <label
+                      htmlFor="int-einvoice-provider"
+                      className="block text-xs font-semibold text-slate-700 mb-1.5"
+                    >
+                      Sağlayıcı
+                    </label>
+                    <select
+                      id="int-einvoice-provider"
+                      value={einvoiceProvider}
+                      onChange={(e) => setField("einvoiceProvider")(e.target.value)}
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-300 bg-white text-sm text-navy-950 focus:outline-none focus:ring-2 focus:ring-orange-500"
+                    >
+                      <option value="sandbox">Sandbox (taslak)</option>
+                      <option value="nilvera">Nilvera</option>
+                      <option value="parasut">Paraşüt</option>
+                      {!["sandbox", "nilvera", "parasut"].includes(einvoiceProvider) && (
+                        <option value={einvoiceProvider}>{einvoiceProvider} (genel REST)</option>
+                      )}
+                    </select>
+                  </div>
+                  {einvoiceProvider === "sandbox" ? (
+                    <p className="sm:col-span-2 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900">
+                      Taslak modu: faturalar kaydedilir ancak GİB&apos;e iletilmez.
+                    </p>
+                  ) : (
+                    <>
+                      {einvoiceProvider === "parasut" ? (
+                        <>
+                          <TextField
+                            id="int-parasut-client-id"
+                            label="Client ID"
+                            value={integrations.parasutClientId}
+                            onChange={setField("parasutClientId")}
+                            maxLength={200}
+                          />
+                          <SecretField
+                            id="int-parasut-client-secret"
+                            label="Client secret"
+                            value={integrations.parasutClientSecret}
+                            configured={secretsConfigured.parasutClientSecret}
+                            onChange={setField("parasutClientSecret")}
+                            maxLength={500}
+                          />
+                          <TextField
+                            id="int-parasut-username"
+                            label="Kullanıcı adı (e-posta)"
+                            value={integrations.parasutUsername}
+                            onChange={setField("parasutUsername")}
+                            maxLength={200}
+                          />
+                          <SecretField
+                            id="int-parasut-password"
+                            label="Şifre"
+                            value={integrations.parasutPassword}
+                            configured={secretsConfigured.parasutPassword}
+                            onChange={setField("parasutPassword")}
+                            maxLength={500}
+                          />
+                          <TextField
+                            id="int-parasut-company-id"
+                            label="Firma numarası"
+                            value={integrations.parasutCompanyId}
+                            onChange={setField("parasutCompanyId")}
+                            maxLength={100}
+                          />
+                        </>
+                      ) : (
+                        <>
+                          <SecretField
+                            id="int-einvoice-api-key"
+                            label="API anahtarı"
+                            value={integrations.einvoiceApiKey}
+                            configured={secretsConfigured.einvoiceApiKey}
+                            onChange={setField("einvoiceApiKey")}
+                            maxLength={500}
+                          />
+                          <TextField
+                            id="int-einvoice-seller-city"
+                            label="Satıcı ili"
+                            value={integrations.einvoiceSellerCity}
+                            onChange={setField("einvoiceSellerCity")}
+                            maxLength={100}
+                            placeholder="İstanbul"
+                          />
+                          <TextField
+                            id="int-einvoice-seller-district"
+                            label="Satıcı ilçesi"
+                            value={integrations.einvoiceSellerDistrict}
+                            onChange={setField("einvoiceSellerDistrict")}
+                            maxLength={100}
+                            placeholder="Kadıköy"
+                          />
+                        </>
+                      )}
+                      <TextField
+                        id="int-einvoice-url"
+                        label="API adresi"
+                        type="url"
+                        value={integrations.einvoiceApiUrl}
+                        onChange={setField("einvoiceApiUrl")}
+                        maxLength={200}
+                        placeholder={
+                          einvoiceProvider === "parasut"
+                            ? "https://api.parasut.com"
+                            : "https://api.nilvera.com"
+                        }
+                        hint={
+                          einvoiceProvider === "nilvera"
+                            ? "Boş bırakırsanız canlı adres kullanılır. Test: https://apitest.nilvera.com"
+                            : "Boş bırakırsanız canlı adres kullanılır."
+                        }
+                      />
+                      <TextField
+                        id="int-einvoice-series"
+                        label="Fatura serisi"
+                        value={integrations.einvoiceSeries}
+                        onChange={setField("einvoiceSeries")}
+                        maxLength={3}
+                        placeholder="OBP"
+                        hint="Entegratör panelinde tanımlı 3 karakterlik seri."
+                      />
+                    </>
+                  )}
                 </div>
               </div>
               </div>

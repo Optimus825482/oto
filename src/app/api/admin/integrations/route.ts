@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { recordAudit } from "@/lib/audit";
+import { SANDBOX_INVOICE_SERIES } from "@/lib/adapters/einvoice";
 import {
   getIntegrationSettingsForAdmin,
   saveIntegrationSettings,
@@ -24,6 +25,28 @@ const updateIntegrationsSchema = z.object({
   cargoApiSecret: z.string().max(500, "Kargo API gizli anahtarı en fazla 500 karakter olabilir.").optional(),
   vinApiUrl: z.string().trim().max(200, "VIN API URL en fazla 200 karakter olabilir.").optional(),
   vinApiKey: z.string().max(500, "VIN API anahtarı en fazla 500 karakter olabilir.").optional(),
+  einvoiceProvider: z.string().trim().max(50, "E-fatura sağlayıcı en fazla 50 karakter olabilir.").optional(),
+  einvoiceApiUrl: z
+    .string()
+    .trim()
+    .max(200, "E-fatura API adresi en fazla 200 karakter olabilir.")
+    .regex(/^(https:\/\/\S+)?$/, "E-fatura API adresi https:// ile başlamalıdır.")
+    .optional(),
+  einvoiceSeries: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^([A-Z0-9]{3})?$/, "Fatura serisi 3 harf/rakam olmalıdır.")
+    .refine((v) => v !== SANDBOX_INVOICE_SERIES, `"${SANDBOX_INVOICE_SERIES}" serisi taslak faturalara ayrılmıştır.`)
+    .optional(),
+  einvoiceApiKey: z.string().max(500, "E-fatura API anahtarı en fazla 500 karakter olabilir.").optional(),
+  einvoiceSellerCity: z.string().trim().max(100, "Satıcı ili en fazla 100 karakter olabilir.").optional(),
+  einvoiceSellerDistrict: z.string().trim().max(100, "Satıcı ilçesi en fazla 100 karakter olabilir.").optional(),
+  parasutClientId: z.string().trim().max(200, "Paraşüt client ID en fazla 200 karakter olabilir.").optional(),
+  parasutClientSecret: z.string().max(500, "Paraşüt client secret en fazla 500 karakter olabilir.").optional(),
+  parasutUsername: z.string().trim().max(200, "Paraşüt kullanıcı adı en fazla 200 karakter olabilir.").optional(),
+  parasutPassword: z.string().max(500, "Paraşüt şifresi en fazla 500 karakter olabilir.").optional(),
+  parasutCompanyId: z.string().trim().max(100, "Paraşüt firma numarası en fazla 100 karakter olabilir.").optional(),
   clearSecrets: z.array(z.enum(SECRET_INTEGRATION_FIELDS)).max(20).optional(),
 });
 
