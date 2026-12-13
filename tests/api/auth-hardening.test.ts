@@ -19,12 +19,14 @@ const { mockRequireRole, mockPrisma } = vi.hoisted(() => ({
 vi.mock("@/lib/auth", () => ({
   requireRole: mockRequireRole,
   hashPassword: vi.fn(async () => "hashed"),
+  verifyPassword: vi.fn(async () => false),
 }));
 vi.mock("@/lib/db", () => ({ prisma: mockPrisma }));
 
 import { PATCH as patchUser } from "@/app/api/admin/users/[id]/route";
 import { POST as resetPOST } from "@/app/api/auth/reset-password/route";
 import { hashResetCode } from "@/lib/password-reset";
+import { POST as loginPOST } from "@/app/api/auth/login/route";
 
 const json = (body: unknown) =>
   new Request("http://localhost/api", {
@@ -82,5 +84,19 @@ describe("auth hardening", () => {
         data: { passwordHash: "hashed", tokenVersion: { increment: 1 } },
       })
     );
+  });
+
+  it.each([
+    [99, 401],
+    [100, 429],
+  ])("limits login per e-mail at 100 failures (%i previous -> %i)", async (count, status) => {
+    mockPrisma.rateLimitBucket.findUnique.mockImplementation(async ({ where }) =>
+      where.key.startsWith("login-email:") ? { count, windowStart: new Date() } : null
+    );
+    mockPrisma.user.findUnique.mockResolvedValue(null);
+
+    const res = await loginPOST(json({ email: "a@b.com", password: "yanlis" }));
+
+    expect(res.status).toBe(status);
   });
 });

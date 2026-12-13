@@ -21,7 +21,7 @@ const RATE_LIMIT_WINDOW_MS = 15 * 60 * 1000;
 const RATE_LIMIT_MAX_FAILURES = 5;
 const RATE_LIMIT_MAX_FAILURES_PER_IP = 30;
 // IP değiştirerek tek hesabı deneyen saldırıya karşı; eşik, gerçek kullanıcıyı kolayca kilitlemeyecek kadar yüksek.
-const RATE_LIMIT_MAX_FAILURES_PER_EMAIL = 20;
+const RATE_LIMIT_MAX_FAILURES_PER_EMAIL = 100;
 // Kullanıcı bulunamadığında da bcrypt.compare çalıştırarak timing farkını azaltır.
 const DUMMY_PASSWORD_HASH =
   "$2b$10$yMpJNC17Q8supYjJeLxZ5exdlgT9jxq3j53Orzm02zAzLK/B5Ck7q";
