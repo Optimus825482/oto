@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import type { Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { maintenanceGuard } from "@/lib/maintenance";
 import { getSystemSettings } from "@/lib/settings";
 import { getPaymentProvider } from "@/lib/adapters/payment";
 import { normalizeTrPhone } from "@/lib/adapters/sms";
@@ -34,6 +35,8 @@ const fail = (error: string, status: number) => NextResponse.json({ error }, { s
 
 /** Ödemeyi başlatır; sipariş ancak /api/payments/callback doğrulamasından sonra oluşur. */
 export async function POST(req: Request, context: { params: Promise<{ token: string }> }) {
+  const blocked = await maintenanceGuard();
+  if (blocked) return blocked;
   const { token } = await context.params;
   if (!token?.trim()) return fail("Teklif anahtarı geçersiz.", 400);
 

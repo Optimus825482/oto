@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { PartCategory, Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { maintenanceGuard } from "@/lib/maintenance";
 import { getSystemSettings } from "@/lib/settings";
 import { decodeVin, normalizePartCode, type VinDecodeResult } from "@/lib/vin";
 import { notifyAsync } from "@/lib/adapters/notifications";
@@ -60,6 +61,8 @@ function generateInquiryCode(): string {
 }
 
 export async function POST(req: Request) {
+  const blocked = await maintenanceGuard();
+  if (blocked) return blocked;
   let body: unknown;
   try {
     body = await req.json();

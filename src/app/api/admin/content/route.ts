@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { recordAudit } from "@/lib/audit";
+import { resetMaintenanceCache } from "@/lib/maintenance";
 import {
   CONTENT_KEYS,
   getSiteContent,
@@ -86,6 +88,19 @@ export async function PATCH(req: Request) {
       })
     )
   );
+
+  resetMaintenanceCache();
+  const maintenanceUpdate = updates.find((u) => u.key === "maintenance.enabled");
+  if (maintenanceUpdate) {
+    await recordAudit({
+      actor: auth.user,
+      action: "MAINTENANCE_MODE",
+      entity: "SiteContent",
+      entityId: "maintenance.enabled",
+      after: { enabled: maintenanceUpdate.value !== "0" },
+      request: req,
+    });
+  }
 
   const content = await getSiteContent();
   return NextResponse.json({ content });

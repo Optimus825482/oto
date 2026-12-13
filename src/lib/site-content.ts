@@ -10,6 +10,11 @@ export const SITE_CONTENT_DEFAULTS = {
   "catalog.title": "Test edilmiş, stokta hazır parçalar",
   "catalog.subtitle":
     "Her ürün laboratuvarda test edilir, faturalı ve 14 gün iade garantisiyle gönderilir. Fiyat, talebinize özel olarak tedarikçi ağımızdan çıkarılır.",
+  // Bakım modu: "1" = uygulama kapalı (varsayılan), "0" = yayında.
+  "maintenance.enabled": "1",
+  "maintenance.title": "Kısa bir süre sonra yayındayız",
+  "maintenance.message":
+    "OtoBeyinPazari.com çok yakında yayında. Hazırlıklarımızı tamamlıyoruz; bizi takip etmeye devam edin.",
 } as const;
 
 export type SiteContentKey = keyof typeof SITE_CONTENT_DEFAULTS;

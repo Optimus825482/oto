@@ -10,7 +10,10 @@ type ContentKey =
   | "hero.subtitle"
   | "hero.badges"
   | "catalog.title"
-  | "catalog.subtitle";
+  | "catalog.subtitle"
+  | "maintenance.enabled"
+  | "maintenance.title"
+  | "maintenance.message";
 
 interface ContentField {
   key: ContentKey;
@@ -31,12 +34,24 @@ const FIELDS: ContentField[] = [
   { key: "catalog.subtitle", label: "Katalog açıklama", textarea: true },
 ];
 
+const MAINTENANCE_FIELDS: ContentField[] = [
+  { key: "maintenance.title", label: "Kapalıyken gösterilen başlık" },
+  {
+    key: "maintenance.message",
+    label: "Kapalıyken gösterilen açıklama",
+    textarea: true,
+  },
+];
+
 const EMPTY_CONTENT: Record<ContentKey, string> = {
   "hero.title": "",
   "hero.subtitle": "",
   "hero.badges": "",
   "catalog.title": "",
   "catalog.subtitle": "",
+  "maintenance.enabled": "1",
+  "maintenance.title": "",
+  "maintenance.message": "",
 };
 
 export default function PageContentAdminPage() {
@@ -160,6 +175,57 @@ export default function PageContentAdminPage() {
             )}
           </label>
         ))}
+        <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-3">
+          <label className="flex items-start gap-3 text-sm font-semibold text-navy-900 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={form["maintenance.enabled"] !== "0"}
+              onChange={(e) =>
+                setForm((prev) => ({
+                  ...prev,
+                  "maintenance.enabled": e.target.checked ? "1" : "0",
+                }))
+              }
+              className="mt-0.5 h-4 w-4 accent-orange-500"
+            />
+            <span>
+              Uygulamayı geçici olarak kapat
+              <span className="block text-xs font-normal text-slate-600">
+                Açıkken ziyaretçiler “Kısa bir süre sonra yayındayız” sayfasını
+                görür. Admin paneli, giriş ve tedarikçi paneli çalışmaya devam
+                eder. Varsayılan: kapalı (yayına almak için işareti kaldırıp
+                kaydedin).
+              </span>
+            </span>
+          </label>
+          {MAINTENANCE_FIELDS.map((f) => (
+            <label
+              key={f.key}
+              className="block text-xs font-semibold text-slate-600"
+            >
+              {f.label}
+              {f.textarea ? (
+                <textarea
+                  rows={3}
+                  value={form[f.key]}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, [f.key]: e.target.value }))
+                  }
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+                />
+              ) : (
+                <input
+                  type="text"
+                  value={form[f.key]}
+                  onChange={(e) =>
+                    setForm((prev) => ({ ...prev, [f.key]: e.target.value }))
+                  }
+                  className="mt-1 block w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-500/20"
+                />
+              )}
+            </label>
+          ))}
+        </div>
         <div className="flex flex-wrap items-center gap-3">
           <button
             type="submit"

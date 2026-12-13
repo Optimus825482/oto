@@ -2,6 +2,15 @@ import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
 import Script from "next/script";
 import { cache } from "react";
+import { headers } from "next/headers";
+import { ComingSoon } from "@/components/storefront/ComingSoon";
+import { getSessionUser } from "@/lib/auth";
+import {
+  isMaintenanceMode,
+  isPathAllowedInMaintenance,
+  MAINTENANCE_BYPASS_ROLES,
+} from "@/lib/maintenance";
+import { getSiteContent } from "@/lib/site-content";
 import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
 import { PwaProvider } from "@/components/pwa/PwaProvider";
 import { ChunkReloadGuard } from "@/components/pwa/ChunkReloadGuard";
@@ -115,6 +124,23 @@ export default async function RootLayout({
   const clarityProjectId = growth.clarityProjectId.trim();
   const hasClarity = /^[a-z0-9]{6,}$/i.test(clarityProjectId);
 
+  // Bakım modu: vitrin "Kısa bir süre sonra yayındayız" sayfasına döner;
+  // admin/giriş/tedarikçi yolları ve personel oturumları etkilenmez.
+  let maintenance: { title: string; message: string } | null = null;
+  if (await isMaintenanceMode()) {
+    const pathname = (await headers()).get("x-pathname") ?? "/";
+    if (!isPathAllowedInMaintenance(pathname)) {
+      const session = await getSessionUser();
+      if (!session || !MAINTENANCE_BYPASS_ROLES.includes(session.role)) {
+        const content = await getSiteContent();
+        maintenance = {
+          title: content["maintenance.title"],
+          message: content["maintenance.message"],
+        };
+      }
+    }
+  }
+
   return (
     <html
       lang="tr"
@@ -161,7 +187,11 @@ export default async function RootLayout({
         <ChunkReloadGuard />
         <PwaProvider>
           <BrandSplash />
-          {children}
+          {maintenance ? (
+            <ComingSoon title={maintenance.title} message={maintenance.message} />
+          ) : (
+            children
+          )}
         </PwaProvider>
         <AnalyticsTracker />
       </body>

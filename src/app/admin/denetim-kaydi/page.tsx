@@ -35,6 +35,8 @@ const ACTION_LABELS: Record<string, string> = {
   SETTINGS_UPDATE: "Sistem ayarı değişikliği",
   INTEGRATIONS_UPDATE: "Entegrasyon değişikliği",
   NOTIFICATION_RETRY: "Bildirim yeniden gönderimi",
+  MAINTENANCE_MODE: "Bakım modu değişikliği",
+  TEST_DATA_CLEANUP: "Test verisi temizliği",
 };
 
 function actionTone(action: string): string {

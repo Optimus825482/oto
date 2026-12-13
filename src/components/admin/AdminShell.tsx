@@ -34,6 +34,7 @@ import {
   Sparkles,
   RotateCcw,
   ScrollText,
+  Trash2,
   Store,
   UserCog,
   Users,
@@ -82,6 +83,7 @@ const NAV_GROUPS: {
       { href: "/admin/ek-hizmetler", label: "Ek Hizmetler", icon: Sparkles },
       { href: "/admin/kullanicilar", label: "Kullanıcılar", icon: UserCog },
       { href: "/admin/denetim-kaydi", label: "Denetim Kaydı", icon: ScrollText },
+      { href: "/admin/test-temizleme", label: "Test Verisi Temizleme", icon: Trash2 },
     ],
   },
   {
