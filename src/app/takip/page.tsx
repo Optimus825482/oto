@@ -103,6 +103,18 @@ export default function TrackingLookupPage() {
               </div>
             </div>
 
+            <p className="text-xs leading-relaxed text-slate-500">
+              Sorgulamak için hesap gerekmez, takip kodunuz yeterli. Tüm taleplerinizi tek yerde
+              görmek isterseniz{" "}
+              <Link
+                href="/giris"
+                className="font-semibold text-navy-900 hover:text-orange-600 underline underline-offset-4"
+              >
+                hesabınıza giriş yapın
+              </Link>
+              .
+            </p>
+
             <div className="flex items-center justify-between gap-3 pt-2 text-xs text-slate-500">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-600" />

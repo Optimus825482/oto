@@ -1301,6 +1301,11 @@ export function QuickInquiryForm({
             </>
           )}
         </button>
+
+        <p className="text-center text-xs leading-relaxed text-slate-500 text-balance">
+          Hesap açmadan talep oluşturabilir ve takip kodunuzla sorgulayabilirsiniz. Hesap,
+          tüm taleplerinizi tek yerde görmek içindir.
+        </p>
       </form>
       <OfflineInquiryFlusher />
     </div>

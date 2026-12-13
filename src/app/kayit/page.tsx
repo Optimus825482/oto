@@ -143,6 +143,13 @@ export default function KayitPage() {
           </div>
 
           <div className="p-6 space-y-5">
+            {step === 1 && (
+              <p className="rounded-xl bg-slate-50 border border-slate-200 px-4 py-3 text-xs leading-relaxed text-slate-600">
+                Hesap zorunlu değil: üye olmadan da talep oluşturup takip kodunuzla
+                sorgulayabilirsiniz.
+              </p>
+            )}
+
             {error && (
               <div
                 role="alert"
