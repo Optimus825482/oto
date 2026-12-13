@@ -17,7 +17,11 @@ function resolveSeedPassword(envKey: string, devDefault: string): string | null 
   return null;
 }
 
-/** Demo talep/sipariş verisi üretimde yalnızca açıkça istenirse oluşturulur. */
+/**
+ * Demo verisi (sahte tedarikçiler ve bakiyeleri, vitrin ürünleri, örnek talep/sipariş)
+ * üretimde yalnızca SEED_DEMO_DATA=true ile açıkça istenirse oluşturulur.
+ * Geliştirmede varsayılan açıktır (SEED_DEMO_DATA=false ile kapatılır).
+ */
 const SEED_DEMO_DATA = IS_PRODUCTION
   ? process.env.SEED_DEMO_DATA === "true"
   : process.env.SEED_DEMO_DATA !== "false";
@@ -62,7 +66,7 @@ async function main() {
       })
     : await prisma.user.findUnique({ where: { email: "lab@otobeyinpazari.com" } });
 
-  // 2. 4 Approved Suppliers
+  // 2. 4 demo tedarikçi (bakiye/puan içeren SAHTE kayıtlar; yalnızca demo modunda)
   const supplierSeeds = [
     {
       email: "tedarikci1@otobeyinpazari.com",
@@ -119,7 +123,12 @@ async function main() {
   ];
 
   const suppliers = [];
-  for (const s of supplierSeeds) {
+  if (!SEED_DEMO_DATA) {
+    console.log(
+      "[seed] Demo verisi kapalı (üretimde SEED_DEMO_DATA=true gerekir): demo tedarikçi, ürün ve talepler oluşturulmayacak."
+    );
+  }
+  for (const s of SEED_DEMO_DATA ? supplierSeeds : []) {
     const user = supplierPass
       ? await prisma.user.upsert({
           where: { email: s.email },

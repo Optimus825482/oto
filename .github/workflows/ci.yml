@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+# En az yetki: iş akışı depoyu yalnızca okur.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Tip kontrolü ve testler
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Depoyu al
+        uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      # Node sürümü Dockerfile ile aynı (node:22-alpine).
+      - name: Node.js 22 kur
+        uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıkları kur (lockfile zorunlu)
+        run: npm ci --no-audit --no-fund
+
+      - name: Prisma Client üret
+        run: npx prisma generate
+
+      - name: Tip kontrolü
+        run: npx tsc --noEmit
+
+      # Testler Prisma'yı mock'lar; veritabanı gerekmez.
+      - name: Testler
+        run: npx vitest run

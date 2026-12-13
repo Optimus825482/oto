@@ -84,14 +84,32 @@ while :; do
   sleep 3
 done
 
-echo "[OtoBeyinPazari] Temel hesaplar ve demo verileri kontrol ediliyor..."
+# Seed idempotenttir: yalnızca eksik temel hesapları oluşturur, mevcut satırları güncellemez.
+# Demo verisi (sahte tedarikçi/bakiye, ürün, talep) üretimde yalnızca SEED_DEMO_DATA=true ile gelir.
+echo "[OtoBeyinPazari] Temel hesaplar kontrol ediliyor..."
 node prisma/dist/seed.cjs
 
-echo "[OtoBeyinPazari] 584+ gerçek OEM/ECU arşivi senkronize ediliyor..."
-node prisma/dist/import-archive.cjs
-
-echo "[OtoBeyinPazari] Beyin kataloğu (CSV) senkronize ediliyor..."
-node prisma/dist/import-beyin.cjs
+# Katalog importu (CATALOG_IMPORT_ON_START):
+#   auto   (varsayılan) her arşiv sürümü yalnızca BİR KEZ aktarılır; sonraki açılışlarda atlanır.
+#   always her açılışta çalışır (yine yalnızca eksik kayıtları ekler).
+#   never  hiç çalışmaz.
+# Hiçbir modda mevcut katalog satırları ezilmez; ezmek için ayrıca
+# CATALOG_IMPORT_OVERWRITE=true gerekir (admin düzenlemelerini siler, önerilmez).
+case "${CATALOG_IMPORT_ON_START:-auto}" in
+  never|off|false|0)
+    echo "[OtoBeyinPazari] Katalog importu kapalı (CATALOG_IMPORT_ON_START=never)."
+    ;;
+  always)
+    echo "[OtoBeyinPazari] OEM/ECU arşivi ve beyin kataloğu aktarılıyor (always)..."
+    node prisma/dist/import-archive.cjs
+    node prisma/dist/import-beyin.cjs
+    ;;
+  *)
+    echo "[OtoBeyinPazari] OEM/ECU arşivi ve beyin kataloğu kontrol ediliyor (tek seferlik)..."
+    node prisma/dist/import-archive.cjs --once
+    node prisma/dist/import-beyin.cjs --once
+    ;;
+esac
 
 echo "[OtoBeyinPazari] Next.js sunucusu başlatılıyor..."
 exec node server.js

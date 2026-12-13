@@ -20,6 +20,10 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
+      args:
+        # NEXT_PUBLIC_* değerleri build anında gömülür (robots.txt, sitemap.xml, metadataBase).
+        - NEXT_PUBLIC_APP_URL=${SERVICE_URL_APP:-https://oto.erkanerdem.online}
+        - NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS=${NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS:-false}
     restart: unless-stopped
     depends_on:
       postgres:
@@ -31,11 +35,19 @@ services:
       - NODE_ENV=production
       - DATABASE_URL=postgresql://${SERVICE_USER_POSTGRES:-otobeyin}:${SERVICE_PASSWORD_POSTGRES}@postgres:5432/${POSTGRES_DB:-otobeyin}?schema=public
       - JWT_SECRET=${SERVICE_PASSWORD_JWT}
+      # Ayrı sırlar (önerilir). Boş bırakılırsa uygulama JWT_SECRET'a düşer; varsayılan sır yoktur.
+      - OTP_SECRET=${OTP_SECRET:-}
+      - PASSWORD_RESET_SECRET=${PASSWORD_RESET_SECRET:-}
+      # İstemci IP'si için güvenilen ters proxy sayısı (yalnızca Traefik: 1; önünde CDN varsa 2).
+      - TRUSTED_PROXY_HOPS=${TRUSTED_PROXY_HOPS:-1}
       - NEXT_PUBLIC_APP_URL=${SERVICE_URL_APP:-https://oto.erkanerdem.online}
+      - NEXT_PUBLIC_SITE_URL=${SERVICE_URL_APP:-https://oto.erkanerdem.online}
       - SMS_PROVIDER=${SMS_PROVIDER:-sandbox}
       - NETGSM_USERCODE=${NETGSM_USERCODE:-}
       - NETGSM_PASSWORD=${NETGSM_PASSWORD:-}
       - NETGSM_HEADER=${NETGSM_HEADER:-}
+      - WHATSAPP_API_URL=${WHATSAPP_API_URL:-}
+      - WHATSAPP_API_TOKEN=${WHATSAPP_API_TOKEN:-}
       - IYZICO_API_KEY=${IYZICO_API_KEY:-}
       - IYZICO_SECRET_KEY=${IYZICO_SECRET_KEY:-}
       - IYZICO_BASE_URL=${IYZICO_BASE_URL:-https://sandbox-api.iyzipay.com}
@@ -53,7 +65,15 @@ services:
       - PARASUT_USERNAME=${PARASUT_USERNAME:-}
       - PARASUT_PASSWORD=${PARASUT_PASSWORD:-}
       - PARASUT_COMPANY_ID=${PARASUT_COMPANY_ID:-}
+      - PARTSLINK24_API_URL=${PARTSLINK24_API_URL:-}
+      - PARTSLINK24_API_KEY=${PARTSLINK24_API_KEY:-}
+      - TECDOC_API_URL=${TECDOC_API_URL:-}
+      - TECDOC_API_KEY=${TECDOC_API_KEY:-}
+      # Demo verisi (sahte tedarikçi/bakiye, ürün, talep): üretimde yalnızca açıkça "true" ise.
       - SEED_DEMO_DATA=${SEED_DEMO_DATA:-false}
+      # Katalog importu: auto (sürüm başına bir kez) | always | never. Mevcut satırlar ezilmez.
+      - CATALOG_IMPORT_ON_START=${CATALOG_IMPORT_ON_START:-auto}
+      - CATALOG_IMPORT_OVERWRITE=${CATALOG_IMPORT_OVERWRITE:-false}
       - ADMIN_PASSWORD=${ADMIN_PASSWORD:-}
       - LAB_PASSWORD=${LAB_PASSWORD:-}
       - SUPPLIER_PASSWORD=${SUPPLIER_PASSWORD:-}
