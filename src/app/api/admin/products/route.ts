@@ -4,6 +4,7 @@ import { PartCategory, type Prisma } from "@prisma/client";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { roundMoney } from "@/lib/money";
+import { normalizePartCode } from "@/lib/vin";
 import { saveImagesFromDataUrls } from "@/lib/images";
 import {
   productCreateSchema,
@@ -163,6 +164,7 @@ export async function POST(req: Request) {
       name: data.name,
       slug: await uniqueSlug(data.name),
       oemCode: data.oemCode || null,
+      normalizedCode: data.oemCode ? normalizePartCode(data.oemCode) || null : null,
       brand: data.brand,
       model: data.model || null,
       category: data.category,

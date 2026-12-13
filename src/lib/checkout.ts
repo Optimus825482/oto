@@ -181,14 +181,14 @@ async function createOrderFromPayment(
       if (!normalizedPartCode) {
         throw new OrderCreationBlockedError("Stok satışında parça kodu zorunlu");
       }
-      const item = await tx.stockItem.findFirst({
-        where: { normalizedCode: normalizedPartCode, quantity: { gt: 0 } },
+      const item = await tx.product.findFirst({
+        where: { normalizedCode: normalizedPartCode, stockQty: { gt: 0 } },
         orderBy: { createdAt: "asc" },
       });
       if (!item) throw new OrderCreationBlockedError("Stokta parça bulunamadı: sipariş durduruldu");
-      const taken = await tx.stockItem.updateMany({
-        where: { id: item.id, quantity: { gt: 0 } },
-        data: { quantity: { decrement: 1 } },
+      const taken = await tx.product.updateMany({
+        where: { id: item.id, stockQty: { gt: 0 } },
+        data: { stockQty: { decrement: 1 } },
       });
       if (taken.count === 0) {
         throw new OrderCreationBlockedError("Stok eşzamanlı tükendi: sipariş durduruldu");

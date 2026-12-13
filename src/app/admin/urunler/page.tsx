@@ -672,7 +672,7 @@ export default function AdminProductsPage() {
         >
           <option value="all">Tümü</option>
           <option value="active">Aktif</option>
-          <option value="inactive">Pasif</option>
+          <option value="inactive">Pasif (yalnız stok)</option>
         </select>
       </div>
 

@@ -454,7 +454,8 @@ model B2BApplication {
   createdAt        DateTime @default(now())
 }
 
-// Merkezin kendi elindeki beyin stoğu. Fiyat bilgisi bilinçli olarak tutulmaz.
+// DEPRECATED: Beyin stoğu artık Product içinde tutulur (oemCode + normalizedCode + stockQty).
+// Veri 9_zz_merge_stock_into_product migrasyonuyla Product'a taşındı; tablo yedek olarak kalır.
 model StockItem {
   id             String       @id @default(cuid())
   oemCode        String
@@ -477,6 +478,8 @@ model Product {
   name         String
   slug         String       @unique
   oemCode      String?
+  // Boşluk/tire temizlenmiş büyük harfli OEM kodu; stok sorgusu ve sipariş düşümü bunu kullanır.
+  normalizedCode String?
   brand        String
   model        String?
   category     PartCategory @default(ECU)
@@ -494,6 +497,7 @@ model Product {
 
   @@index([isActive, category])
   @@index([isActive, isFeatured, sortOrder])
+  @@index([normalizedCode])
 }
 
 
