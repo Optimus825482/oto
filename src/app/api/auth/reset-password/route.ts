@@ -22,7 +22,8 @@ const schema = z.object({
 });
 
 const IP_LIMIT = { max: 20, windowMs: 15 * 60 * 1000 };
-const EMAIL_LIMIT = { max: 10, windowMs: 15 * 60 * 1000 };
+// E-posta bazlı doğrulama limiti bilerek yok: adresi bilen biri hesap sahibini
+// kilitleyebilirdi. Tahmin sayısını kod başına deneme ve kod üretim limiti sınırlar.
 
 export async function POST(req: Request) {
   let body: unknown;
@@ -42,11 +43,7 @@ export async function POST(req: Request) {
   const ip = getTrustedClientIp(req);
   const ipKey = `pwreset-verify-ip:${ip}`;
   const email = parsed.data.email.toLowerCase();
-  const emailKey = `pwreset-verify-email:${email}`;
-  if (
-    (await isRateLimited(ipKey, IP_LIMIT)) ||
-    (await isRateLimited(emailKey, EMAIL_LIMIT))
-  ) {
+  if (await isRateLimited(ipKey, IP_LIMIT)) {
     return NextResponse.json(
       { error: "Çok fazla deneme. Lütfen 15 dakika sonra tekrar deneyin." },
       { status: 429 }
@@ -87,7 +84,6 @@ export async function POST(req: Request) {
     !resetCodeMatches(user.id, parsed.data.code, token.tokenHash)
   ) {
     await registerRateLimitHit(ipKey, IP_LIMIT);
-    await registerRateLimitHit(emailKey, EMAIL_LIMIT);
     return NextResponse.json({ error: RESET_INVALID_MESSAGE }, { status: 400 });
   }
 
@@ -114,7 +110,6 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: RESET_INVALID_MESSAGE }, { status: 400 });
   }
   await resetRateLimit(`pwreset-email:${email}`);
-  await resetRateLimit(emailKey);
   await resetRateLimit(`login-email:${email}`);
   await recordAudit({
     actor: { userId: user.id, email: user.email, role: user.role },
