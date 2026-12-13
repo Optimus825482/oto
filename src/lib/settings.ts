@@ -5,6 +5,10 @@ export interface SystemSettingsDTO {
   coreDepositAmount: number;
   enableVinProgramming: boolean;
   vinProgrammingFee: number;
+  coreExchangeDescription: string;
+  coreExchangeAskInInquiry: boolean;
+  vinProgrammingDescription: string;
+  vinProgrammingAskInInquiry: boolean;
   enableB2bDealers: boolean;
   b2bDiscountPercent: number;
 }
@@ -14,6 +18,10 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettingsDTO = {
   coreDepositAmount: 1500,
   enableVinProgramming: true,
   vinProgrammingFee: 1500,
+  coreExchangeDescription: "",
+  coreExchangeAskInInquiry: true,
+  vinProgrammingDescription: "",
+  vinProgrammingAskInInquiry: true,
   enableB2bDealers: true,
   b2bDiscountPercent: 8,
 };
@@ -37,6 +45,10 @@ function mapSettings(existing: {
   coreDepositAmount: number;
   enableVinProgramming: boolean;
   vinProgrammingFee: number;
+  coreExchangeDescription: string;
+  coreExchangeAskInInquiry: boolean;
+  vinProgrammingDescription: string;
+  vinProgrammingAskInInquiry: boolean;
   enableB2bDealers: boolean;
   b2bDiscountPercent: number;
 }): SystemSettingsDTO {
@@ -45,6 +57,10 @@ function mapSettings(existing: {
     coreDepositAmount: existing.coreDepositAmount,
     enableVinProgramming: existing.enableVinProgramming,
     vinProgrammingFee: existing.vinProgrammingFee,
+    coreExchangeDescription: existing.coreExchangeDescription,
+    coreExchangeAskInInquiry: existing.coreExchangeAskInInquiry,
+    vinProgrammingDescription: existing.vinProgrammingDescription,
+    vinProgrammingAskInInquiry: existing.vinProgrammingAskInInquiry,
     enableB2bDealers: existing.enableB2bDealers,
     b2bDiscountPercent: existing.b2bDiscountPercent,
   };

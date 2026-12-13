@@ -4,7 +4,7 @@ import { getGrowthToolSettings } from "@/lib/settings";
 
 export const dynamic = "force-dynamic";
 
-const AUDIT_PATHS = ["/", "/takip", "/tedarikci-basvuru", "/b2b-bayi", "/giris"];
+const AUDIT_PATHS = ["/", "/takip", "/tedarikci-basvuru", "/giris"];
 const USER_AGENT = "OtoBeyinSEOAudit/1.0";
 const FETCH_TIMEOUT_MS = 10000;
 const PAGESPEED_TIMEOUT_MS = 20000;

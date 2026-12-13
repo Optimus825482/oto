@@ -4,7 +4,6 @@ import { useState } from "react";
 import Link from "next/link";
 import {
   Boxes,
-  Building2,
   HelpCircle,
   LogIn,
   Menu,
@@ -26,7 +25,6 @@ const MENU_LINKS: { href: string; label: string; icon: LucideIcon }[] = [
   { href: "/#katalog", label: "Ürün Kataloğu", icon: Boxes },
   { href: "/takip", label: "Sipariş Takip", icon: PackageSearch },
   { href: "/giris", label: "Tedarikçi Girişi", icon: LogIn },
-  { href: "/b2b-bayi", label: "Özel Servis Başvurusu", icon: Building2 },
 ];
 
 export function Header() {

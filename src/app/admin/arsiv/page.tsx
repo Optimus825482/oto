@@ -1037,6 +1037,11 @@ export default function AdminArchivePage() {
             <Database className="w-6 h-6 text-orange-500" />
             <span>Parça Arşivi</span>
           </h1>
+          <p className="mt-1 text-sm text-slate-500 max-w-xl">
+            OEM kodu veya şase (VIN) numarasıyla parça/beyin bulmak için arama
+            arşividir; satış vitrini değildir. Vitrindeki ürünler Ürün &amp; Stok
+            bölümünden yönetilir.
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2.5">

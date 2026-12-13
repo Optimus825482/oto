@@ -7,6 +7,7 @@ import { HowItWorksSection } from "@/components/storefront/HowItWorksSection";
 import { ProductShowcase } from "@/components/storefront/ProductShowcase";
 import { InquirySheet } from "@/components/storefront/InquirySheet";
 import { Footer } from "@/components/storefront/Footer";
+import { ServiceAnnouncements } from "@/components/storefront/ServiceAnnouncements";
 import { PART_CATEGORIES } from "@/types/domain";
 import { getPublicSettingsBundle } from "@/lib/settings";
 import { getSiteContent } from "@/lib/site-content";
@@ -106,6 +107,7 @@ export default async function StorefrontPage({
             </div>
           </div>
         </section>
+        <ServiceAnnouncements settings={settings} />
         <div className="max-w-6xl mx-auto px-4 sm:px-6 pt-14 sm:pt-20">
           <HowItWorksSection />
         </div>
@@ -120,10 +122,7 @@ export default async function StorefrontPage({
         />
         <InquirySheet />
       </main>
-      <Footer
-        company={company}
-        enableB2bDealers={settings.enableB2bDealers}
-      />
+      <Footer company={company} />
     </div>
   );
 }

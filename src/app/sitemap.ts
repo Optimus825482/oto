@@ -14,12 +14,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
       changeFrequency: "monthly",
       priority: 0.6,
     },
-    {
-      url: `${BASE_URL}/b2b-bayi`,
-      lastModified,
-      changeFrequency: "monthly",
-      priority: 0.7,
-    },
     { url: `${BASE_URL}/giris`, lastModified, changeFrequency: "yearly", priority: 0.3 },
   ];
 }

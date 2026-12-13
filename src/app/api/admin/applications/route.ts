@@ -6,7 +6,6 @@ import { prisma } from "@/lib/db";
 export const dynamic = "force-dynamic";
 
 const patchApplicationSchema = z.object({
-  type: z.enum(["supplier", "b2b"]),
   id: z.string().min(1, "Başvuru ID zorunludur."),
   status: z.enum(["APPROVED", "REJECTED", "PENDING"]),
 });
@@ -17,16 +16,11 @@ export async function GET() {
     return NextResponse.json({ error: auth.error }, { status: auth.status });
   }
 
-  const [supplierApplications, b2bApplications] = await Promise.all([
-    prisma.supplierApplication.findMany({
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.b2BApplication.findMany({
-      orderBy: { createdAt: "desc" },
-    }),
-  ]);
+  const applications = await prisma.supplierApplication.findMany({
+    orderBy: { createdAt: "desc" },
+  });
 
-  return NextResponse.json({ supplierApplications, b2bApplications });
+  return NextResponse.json({ applications });
 }
 
 export async function PATCH(req: Request) {
@@ -53,27 +47,16 @@ export async function PATCH(req: Request) {
     );
   }
 
-  const { type, id, status } = parsed.data;
+  const { id, status } = parsed.data;
 
-  if (type === "supplier") {
-    const existing = await prisma.supplierApplication.findUnique({ where: { id } });
-    if (!existing) {
-      return NextResponse.json({ error: "Tedarikçi başvurusu bulunamadı." }, { status: 404 });
-    }
-    await prisma.supplierApplication.update({
-      where: { id },
-      data: { status },
-    });
-  } else {
-    const existing = await prisma.b2BApplication.findUnique({ where: { id } });
-    if (!existing) {
-      return NextResponse.json({ error: "B2B servis başvurusu bulunamadı." }, { status: 404 });
-    }
-    await prisma.b2BApplication.update({
-      where: { id },
-      data: { status },
-    });
+  const existing = await prisma.supplierApplication.findUnique({ where: { id } });
+  if (!existing) {
+    return NextResponse.json({ error: "Tedarikçi başvurusu bulunamadı." }, { status: 404 });
   }
+  await prisma.supplierApplication.update({
+    where: { id },
+    data: { status },
+  });
 
   return NextResponse.json({ ok: true });
 }

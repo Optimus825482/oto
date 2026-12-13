@@ -35,6 +35,10 @@ interface OverviewData {
   }[];
   /** Son 7 günün günlük ziyaret/talep serisi (grafik için). */
   trend: { date: string; pageViews: number; inquiries: number }[];
+  /** Bugünün 24 saatlik kova serisi (00:00 → 23:00, boş saatler 0). */
+  trendToday: { hour: number; pageViews: number; inquiries: number }[];
+  /** Son 30 dakikanın 5 dakikalık 6 kovası; bucket "HH:mm" başlangıç etiketi. */
+  trendLive: { bucket: string; pageViews: number }[];
 }
 
 /** Kontrol paneli tek istekte dolar; sayaçlar 10 sn önbelleklenir. */
@@ -61,6 +65,12 @@ async function loadOverview(): Promise<OverviewData> {
   start7d.setDate(start7d.getDate() - 6);
   start7d.setHours(0, 0, 0, 0);
 
+  // Anlık seri: 5 dakikalık kovalar, son 6 kova (30 dk) — şu anki kovada biter.
+  const liveBucketMs = 5 * 60 * 1000;
+  const currentLiveBucket =
+    Math.floor(now.getTime() / liveBucketMs) * liveBucketMs;
+  const liveStart = new Date(currentLiveBucket - 5 * liveBucketMs);
+
   const [
     newInquiries,
     activeOrders,
@@ -79,6 +89,9 @@ async function loadOverview(): Promise<OverviewData> {
     recentNotifications,
     viewRows,
     inquiryRows,
+    todayViewRows,
+    todayInquiryRows,
+    liveViewRows,
   ] = await Promise.all([
     prisma.inquiry.count({ where: { status: "NEW" } }),
     prisma.order.count({ where: { status: { in: [...activeStatuses] } } }),
@@ -139,6 +152,18 @@ async function loadOverview(): Promise<OverviewData> {
       where: { createdAt: { gte: start7d } },
       select: { createdAt: true },
     }),
+    prisma.analyticsEvent.findMany({
+      where: { type: "PAGE_VIEW", createdAt: { gte: startOfDay } },
+      select: { createdAt: true },
+    }),
+    prisma.inquiry.findMany({
+      where: { createdAt: { gte: startOfDay } },
+      select: { createdAt: true },
+    }),
+    prisma.analyticsEvent.findMany({
+      where: { type: "PAGE_VIEW", createdAt: { gte: liveStart } },
+      select: { createdAt: true },
+    }),
   ]);
 
   const dayKey = (date: Date) => date.toISOString().slice(0, 10);
@@ -161,6 +186,35 @@ async function loadOverview(): Promise<OverviewData> {
     ...value,
   }));
 
+  const trendToday = Array.from({ length: 24 }, (_, hour) => ({
+    hour,
+    pageViews: 0,
+    inquiries: 0,
+  }));
+  for (const row of todayViewRows) {
+    trendToday[row.createdAt.getHours()].pageViews += 1;
+  }
+  for (const row of todayInquiryRows) {
+    trendToday[row.createdAt.getHours()].inquiries += 1;
+  }
+
+  const timeLabel = (date: Date) =>
+    `${String(date.getHours()).padStart(2, "0")}:${String(
+      date.getMinutes()
+    ).padStart(2, "0")}`;
+  const trendLive = Array.from({ length: 6 }, (_, index) => ({
+    bucket: timeLabel(new Date(liveStart.getTime() + index * liveBucketMs)),
+    pageViews: 0,
+  }));
+  for (const row of liveViewRows) {
+    const index = Math.floor(
+      (row.createdAt.getTime() - liveStart.getTime()) / liveBucketMs
+    );
+    if (index >= 0 && index < trendLive.length) {
+      trendLive[index].pageViews += 1;
+    }
+  }
+
   const data: OverviewData = {
     kpis: {
       newInquiries,
@@ -181,6 +235,8 @@ async function loadOverview(): Promise<OverviewData> {
     recentInquiries,
     recentNotifications,
     trend,
+    trendToday,
+    trendLive,
   };
 
   cache = { data, expiresAt: Date.now() + TTL_MS };

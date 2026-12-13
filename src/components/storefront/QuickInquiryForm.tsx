@@ -17,8 +17,9 @@ import {
   RotateCcw,
   CloudUpload,
 } from "lucide-react";
-import { PART_CATEGORIES } from "@/types/domain";
+import { PART_CATEGORIES, formatTRY } from "@/types/domain";
 import type { VinDecodeResult } from "@/lib/vin";
+import type { SystemSettingsDTO } from "@/lib/settings";
 import { BrandLoadingScreen } from "@/components/ui/BrandLoadingScreen";
 import { PwaInstallButton } from "@/components/pwa/PwaInstallButton";
 import { enqueueInquiry, type InquiryPayload } from "@/lib/offline-inquiry-queue";
@@ -71,6 +72,12 @@ interface CreatedInquiryResponse {
   createdAt: string;
 }
 
+/** Çevrimdışı kuyruk da ek hizmet seçimlerini taşır. */
+type ServiceInquiryPayload = InquiryPayload & {
+  coreExchange: boolean;
+  vinProgramming: boolean;
+};
+
 export function QuickInquiryForm({
   prefillCategory = "ECU",
   prefillPartCode = "",
@@ -105,6 +112,30 @@ export function QuickInquiryForm({
   // Katalogdan gelen ürün kilidi: parça numarası otomatik dolu, düzenlenemez.
   const [productLocked, setProductLocked] = useState(false);
   const [productSummary, setProductSummary] = useState<string | null>(null);
+
+  // Vitrin hizmet modülleri (eski beyin iadesi / şase programlama).
+  const [serviceSettings, setServiceSettings] =
+    useState<SystemSettingsDTO | null>(null);
+  const [coreExchange, setCoreExchange] = useState(false);
+  const [vinProgramming, setVinProgramming] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadServiceSettings() {
+      try {
+        const res = await fetch("/api/settings/public");
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setServiceSettings(data.settings ?? null);
+      } catch {
+        // Ayarlar gelmezse ek hizmet seçenekleri gizli kalır.
+      }
+    }
+    void loadServiceSettings();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const query = partCode.trim();
@@ -211,6 +242,15 @@ export function QuickInquiryForm({
     };
   }, [partCode]);
 
+  // Ayarlarda aktif ve "formda sor" işaretliyse seçenek gösterilir.
+  const showCoreExchange = Boolean(
+    serviceSettings?.enableCoreExchange && serviceSettings.coreExchangeAskInInquiry
+  );
+  const showVinProgramming = Boolean(
+    serviceSettings?.enableVinProgramming &&
+      serviceSettings.vinProgrammingAskInInquiry
+  );
+
   async function handleDecodeVin(targetVin?: string) {
     const cleanVin = (targetVin ?? vin).trim().toUpperCase().replace(/\s+/g, "");
     setVinError(null);
@@ -269,7 +309,7 @@ export function QuickInquiryForm({
       return;
     }
 
-    const payload: InquiryPayload = {
+    const payload: ServiceInquiryPayload = {
       customerPhone: customerPhone.trim(),
       customerName: customerName.trim() || undefined,
       partCode: partCode.trim() || undefined,
@@ -278,6 +318,16 @@ export function QuickInquiryForm({
       category: normalizeCategory(category),
       brand: vinResult?.brand || selectedBrand || undefined,
       note: note.trim() || undefined,
+      coreExchange: Boolean(
+        serviceSettings?.enableCoreExchange &&
+          serviceSettings.coreExchangeAskInInquiry &&
+          coreExchange
+      ),
+      vinProgramming: Boolean(
+        serviceSettings?.enableVinProgramming &&
+          serviceSettings.vinProgrammingAskInInquiry &&
+          vinProgramming
+      ),
     };
 
     // Çevrimdışıyken isteği hiç denemeden kuyruğa al.
@@ -333,6 +383,8 @@ export function QuickInquiryForm({
     setCompatibleParts([]);
     setVinError(null);
     setSubmitError(null);
+    setCoreExchange(false);
+    setVinProgramming(false);
   }
 
   if (submitting) {
@@ -976,6 +1028,76 @@ export function QuickInquiryForm({
 
           </div>
         </details>
+
+        {/* Ek hizmetler: eski beyin iadesi ve şase programlama */}
+        {serviceSettings && (showCoreExchange || showVinProgramming) && (
+          <fieldset className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3.5">
+            <legend className="px-0.5 text-[11px] font-bold text-navy-900 uppercase tracking-wide">
+              Ek Hizmetler
+            </legend>
+
+            {showCoreExchange && (
+              <label
+                htmlFor={`${instanceId}-core-exchange`}
+                className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors duration-150 ${
+                  coreExchange
+                    ? "border-orange-300 bg-orange-50/80"
+                    : "border-slate-200 bg-white hover:border-orange-300"
+                }`}
+              >
+                <input
+                  id={`${instanceId}-core-exchange`}
+                  type="checkbox"
+                  checked={coreExchange}
+                  onChange={(e) => setCoreExchange(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-orange-500 cursor-pointer"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-navy-950">
+                    Eski beynimi iade edeceğim — depozito{" "}
+                    {formatTRY(serviceSettings.coreDepositAmount)}{" "}
+                    <span className="text-[11px] font-semibold text-orange-700">
+                      (sipariş tesliminde iade edilir)
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-600 leading-relaxed">
+                    {serviceSettings.coreExchangeDescription ||
+                      "Eski beyninizi kargoyla gönderin; depozito siparişte tahsil edilir, yeni beyin tesliminde iade edilir."}
+                  </span>
+                </span>
+              </label>
+            )}
+
+            {showVinProgramming && (
+              <label
+                htmlFor={`${instanceId}-vin-programming`}
+                className={`flex items-start gap-3 rounded-xl border p-3 cursor-pointer transition-colors duration-150 ${
+                  vinProgramming
+                    ? "border-orange-300 bg-orange-50/80"
+                    : "border-slate-200 bg-white hover:border-orange-300"
+                }`}
+              >
+                <input
+                  id={`${instanceId}-vin-programming`}
+                  type="checkbox"
+                  checked={vinProgramming}
+                  onChange={(e) => setVinProgramming(e.target.checked)}
+                  className="mt-0.5 h-5 w-5 shrink-0 accent-orange-500 cursor-pointer"
+                />
+                <span className="min-w-0">
+                  <span className="block text-sm font-bold text-navy-950">
+                    Şase numarasından programlama/klonlama yapılsın (+
+                    {formatTRY(serviceSettings.vinProgrammingFee)})
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-slate-600 leading-relaxed">
+                    {serviceSettings.vinProgrammingDescription ||
+                      "Beyniniz şase numaranıza göre programlanıp klonlanır; aracınıza takınca çalışır."}
+                  </span>
+                </span>
+              </label>
+            )}
+          </fieldset>
+        )}
 
         {/* Submit Button */}
         <button

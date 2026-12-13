@@ -3,11 +3,10 @@ import type { CompanyInfo } from "@/lib/company-info";
 
 interface FooterProps {
   company: CompanyInfo;
-  enableB2bDealers?: boolean;
 }
 
 /** Sunucu bileşeni: firma bilgisi prop olarak gelir, istemci isteği yok. */
-export function Footer({ company, enableB2bDealers = true }: FooterProps) {
+export function Footer({ company }: FooterProps) {
   return (
     <footer className="bg-navy-950 text-slate-300 border-t border-navy-800 text-sm no-print">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-10 flex flex-col sm:flex-row sm:justify-between gap-8">
@@ -36,9 +35,6 @@ export function Footer({ company, enableB2bDealers = true }: FooterProps) {
           <Link href="/takip" className="hover:text-orange-400">Sipariş Takip</Link>
           <Link href="/tedarikci-basvuru" className="hover:text-orange-400">Tedarikçi Ol</Link>
           <Link href="/giris" className="hover:text-orange-400">Tedarikçi Girişi</Link>
-          {enableB2bDealers && (
-            <Link href="/b2b-bayi" className="hover:text-orange-400">Özel Servis Başvurusu</Link>
-          )}
         </nav>
       </div>
       <div className="border-t border-navy-800 px-4 py-4 text-center text-xs text-slate-400 space-y-1">

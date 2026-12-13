@@ -16,6 +16,7 @@ import {
   Building2,
   Calculator,
   ChevronDown,
+  ClipboardList,
   Contact,
   Database,
   ExternalLink,
@@ -26,9 +27,10 @@ import {
   LogOut,
   Menu,
   PackageCheck,
+  Plug,
   ReceiptText,
   Search,
-  Settings,
+  Sparkles,
   Store,
 } from "lucide-react";
 
@@ -70,8 +72,9 @@ const NAV_GROUPS: {
   {
     label: "SİSTEM",
     items: [
-      { href: "/admin/ayarlar", label: "Sistem Ayarları", icon: Settings },
+      { href: "/admin/ayarlar", label: "Entegrasyonlar", icon: Plug },
       { href: "/admin/firma", label: "Firma Bilgileri", icon: Contact },
+      { href: "/admin/ek-hizmetler", label: "Ek Hizmetler", icon: Sparkles },
     ],
   },
   {
@@ -103,6 +106,11 @@ const NAV_GROUPS: {
         label: "Muhasebe Özeti",
         icon: Calculator,
         exact: true,
+      },
+      {
+        href: "/admin/muhasebe/basvurular",
+        label: "Başvurular",
+        icon: ClipboardList,
       },
       {
         href: "/admin/muhasebe/tedarikciler",

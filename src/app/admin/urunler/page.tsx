@@ -587,8 +587,9 @@ export default function AdminProductsPage() {
             <span>Ürün Kataloğu</span>
           </h1>
           <p className="mt-1 text-sm text-slate-500">
-            Vitrinde satışa sunulan ürünler. Parça Arşivi yalnızca OEM/şase
-            arama içindir; ürünler buradan yönetilir.
+            Sitede vitrine çıkan ürünler buradan eklenir ve yönetilir. Yalnız
+            aktif ürünler yayında görünür; stok 0 olanlar &quot;talep üzerine
+            temin&quot; olarak listelenir.
           </p>
         </div>
         <button
@@ -604,10 +605,10 @@ export default function AdminProductsPage() {
       {/* Stats */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         {[
-          { label: "Toplam Ürün", value: stats.totalAll, hint: "katalogda" },
+          { label: "Toplam Ürün", value: stats.totalAll, hint: "tüm kayıtlar" },
           { label: "Aktif", value: stats.activeCount, hint: "vitrinde" },
-          { label: "Öne Çıkan", value: stats.featuredCount, hint: "vitrin" },
-          { label: "Stokta Yok", value: stats.outOfStock, hint: "tükendi" },
+          { label: "Öne Çıkan", value: stats.featuredCount, hint: "aktifse vitrinde" },
+          { label: "Stokta Yok", value: stats.outOfStock, hint: "aktif + pasif" },
         ].map((stat) => (
           <div
             key={stat.label}

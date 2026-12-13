@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import { PartCategory, type Prisma } from "@prisma/client";
 import { z } from "zod";
 import { prisma } from "@/lib/db";
+import { getSystemSettings } from "@/lib/settings";
 import { decodeVin, normalizePartCode, type VinDecodeResult } from "@/lib/vin";
 import { notifyAsync } from "@/lib/adapters/notifications";
 import { saveImageFromDataUrl } from "@/lib/images";
@@ -23,6 +24,8 @@ const createInquirySchema = z.object({
   partCode: z.string().trim().optional(),
   vin: z.string().trim().optional(),
   category: z.nativeEnum(PartCategory).optional(),
+  coreExchange: z.boolean().optional(),
+  vinProgramming: z.boolean().optional(),
   brand: z.string().trim().optional(),
   note: z.string().trim().optional(),
   photoUrl: z.string().trim().optional(),
@@ -106,6 +109,15 @@ export async function POST(req: Request) {
   const resolvedBrand = data.brand || decodedVin?.brand || null;
   const code = generateInquiryCode();
 
+  // Hizmet fiyatları istemciden değil, sunucudaki güncel ayarlardan snapshot'lanır.
+  const serviceSettings = await getSystemSettings();
+  const coreExchangeRequested = Boolean(
+    serviceSettings.enableCoreExchange && data.coreExchange
+  );
+  const vinProgrammingRequested = Boolean(
+    serviceSettings.enableVinProgramming && data.vinProgramming
+  );
+
   let savedPhotos: string[] = [];
   if (data.photoDataUrl) {
     const ip =
@@ -141,6 +153,16 @@ export async function POST(req: Request) {
       partCode: partCode || null,
       normalizedPartCode,
       vin: decodedVin?.vin ?? null,
+      coreExchange:
+        data.coreExchange === undefined ? null : coreExchangeRequested,
+      coreExchangeDeposit: coreExchangeRequested
+        ? serviceSettings.coreDepositAmount
+        : null,
+      vinProgramming:
+        data.vinProgramming === undefined ? null : vinProgrammingRequested,
+      vinProgrammingFee: vinProgrammingRequested
+        ? serviceSettings.vinProgrammingFee
+        : null,
       decodedVehicleJson: decodedVin
         ? (decodedVin as unknown as Prisma.InputJsonValue)
         : undefined,

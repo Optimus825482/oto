@@ -1,0 +1,308 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  AlertCircle,
+  Check,
+  Loader2,
+  Repeat,
+  Save,
+  Sparkles,
+} from "lucide-react";
+import { toast } from "sonner";
+
+interface ServiceSettings {
+  enableCoreExchange: boolean;
+  coreDepositAmount: number;
+  enableVinProgramming: boolean;
+  vinProgrammingFee: number;
+  coreExchangeDescription: string;
+  coreExchangeAskInInquiry: boolean;
+  vinProgrammingDescription: string;
+  vinProgrammingAskInInquiry: boolean;
+  enableB2bDealers: boolean;
+  b2bDiscountPercent: number;
+}
+
+function ToggleSwitch({
+  checked,
+  onChange,
+  label,
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+}) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={checked}
+      aria-label={label}
+      onClick={() => onChange(!checked)}
+      className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors duration-150 ease-out cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-orange-500/40 ${
+        checked ? "bg-orange-500" : "bg-slate-300"
+      }`}
+    >
+      <span
+        className={`inline-block h-4.5 w-4.5 rounded-full bg-white shadow-sm transition-transform duration-150 ease-out ${
+          checked ? "translate-x-5.5" : "translate-x-1"
+        }`}
+      />
+    </button>
+  );
+}
+
+export function CoreExchangePanel() {
+  const [settings, setSettings] = useState<ServiceSettings | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function load() {
+      try {
+        const res = await fetch("/api/admin/settings", { cache: "no-store" });
+        if (!res.ok) throw new Error("Ayarlar yüklenemedi.");
+        const data = await res.json();
+        if (!cancelled) {
+          setSettings(data.settings);
+          setLoadError(null);
+        }
+      } catch {
+        if (!cancelled) setLoadError("Ayarlar yüklenemedi. Sayfayı yenileyin.");
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function handleSave(e: React.FormEvent) {
+    e.preventDefault();
+    if (!settings) return;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(settings),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        toast.error(data.error || "Ayarlar kaydedilemedi.");
+        return;
+      }
+      setSettings(data.settings);
+      toast.success("Eski beyin iadesi ayarları kaydedildi.");
+    } catch {
+      toast.error("Bağlantı hatası: ayarlar kaydedilemedi.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="bg-white rounded-2xl border border-slate-200 shadow-xs overflow-hidden">
+      <div className="px-6 py-5 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 bg-slate-50/70">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-navy-950 text-white flex items-center justify-center shrink-0">
+            <Repeat className="w-5 h-5 text-orange-400" />
+          </div>
+          <div>
+            <h2 className="text-lg font-bold text-navy-950">
+              Eski Beyin İadesi (Core Exchange)
+            </h2>
+            <p className="text-xs text-slate-600 mt-0.5">
+              Depozitolu döngüsel stok modeli. Değişiklikler siteye anında yansır.
+            </p>
+          </div>
+        </div>
+        {settings && (
+          <div className="flex items-center gap-2">
+            <span
+              className={`text-xs font-semibold ${
+                settings.enableCoreExchange ? "text-emerald-700" : "text-slate-500"
+              }`}
+            >
+              {settings.enableCoreExchange ? "Aktif" : "Pasif"}
+            </span>
+            <ToggleSwitch
+              checked={settings.enableCoreExchange}
+              onChange={(value) =>
+                setSettings((current) =>
+                  current ? { ...current, enableCoreExchange: value } : current
+                )
+              }
+              label="Eski beyin iadesi modülünü aktif et"
+            />
+          </div>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="py-16 flex items-center justify-center gap-2 text-slate-500 text-sm">
+          <Loader2 className="w-4 h-4 animate-spin text-orange-500" />
+          <span>Modül ayarları yükleniyor...</span>
+        </div>
+      ) : loadError || !settings ? (
+        <div className="p-6">
+          <div className="flex items-start gap-2.5 rounded-xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-800">
+            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
+            <span>{loadError || "Ayarlar yüklenemedi."}</span>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleSave} className="p-6">
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_20rem] gap-6">
+            <div className="space-y-5">
+              <div className="rounded-2xl border border-slate-200 p-5 space-y-4">
+                <div>
+                  <label
+                    htmlFor="core-deposit-amount"
+                    className="block text-xs font-semibold text-slate-700 mb-1.5"
+                  >
+                    Depozito / İade Tutarı (₺)
+                  </label>
+                  <input
+                    id="core-deposit-amount"
+                    type="number"
+                    min={0}
+                    step={50}
+                    value={settings.coreDepositAmount}
+                    onChange={(e) =>
+                      setSettings((current) =>
+                        current
+                          ? { ...current, coreDepositAmount: Number(e.target.value) }
+                          : current
+                      )
+                    }
+                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm font-semibold text-navy-950 focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500"
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1.5 leading-relaxed">
+                    Müşteriden siparişte tahsil edilir; eski beyin tesliminde iade
+                    edilir.
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-between gap-4 pt-3 border-t border-slate-200/80">
+                  <div>
+                    <p className="text-sm font-bold text-navy-950">
+                      Talep formunda sor
+                    </p>
+                    <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                      Formda &quot;Eski beynimi iade edeceğim&quot; seçeneği görünür.
+                    </p>
+                  </div>
+                  <ToggleSwitch
+                    checked={settings.coreExchangeAskInInquiry}
+                    onChange={(value) =>
+                      setSettings((current) =>
+                        current
+                          ? { ...current, coreExchangeAskInInquiry: value }
+                          : current
+                      )
+                    }
+                    label="Talep formunda eski beyin iadesi sorulsun"
+                  />
+                </div>
+              </div>
+
+              <div className="rounded-2xl border border-slate-200 p-5 space-y-2">
+                <label
+                  htmlFor="core-description"
+                  className="block text-xs font-semibold text-slate-700"
+                >
+                  Müşteriye Gösterilecek Duyuru / Açıklama
+                </label>
+                <textarea
+                  id="core-description"
+                  rows={4}
+                  maxLength={600}
+                  value={settings.coreExchangeDescription}
+                  onChange={(e) =>
+                    setSettings((current) =>
+                      current
+                        ? { ...current, coreExchangeDescription: e.target.value }
+                        : current
+                    )
+                  }
+                  placeholder="Örn: Eski beyninizi kargoyla gönderin; depozito tutarı sipariş tutarından düşülür, yeni beyin tesliminde iade edilir."
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 bg-white text-sm text-navy-950 leading-relaxed focus:outline-none focus:ring-2 focus:ring-orange-500/20 focus:border-orange-500 resize-y"
+                />
+                <p className="text-[11px] text-slate-500">
+                  Ana sayfa duyuru bandında ve talep formunda kısa not olarak
+                  gösterilir. Boş bırakılırsa standart metin kullanılır.
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <p className="text-xs text-slate-500 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-orange-500" />
+                  Depozito tutarı sipariş akışında ayrıca tahsil edilmez; talepte
+                  taşınır.
+                </p>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-navy-900 hover:bg-navy-800 disabled:opacity-60 text-white text-sm font-bold shadow-sm transition-[transform,background-color] duration-150 ease-out active:scale-[0.97] cursor-pointer"
+                >
+                  {saving ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <Save className="w-4 h-4" />
+                  )}
+                  <span>{saving ? "Kaydediliyor..." : "Ayarları Kaydet"}</span>
+                </button>
+              </div>
+            </div>
+
+            <aside className="rounded-2xl bg-navy-950 text-white p-5 border border-white/10">
+              <h3 className="text-sm font-bold flex items-center gap-2">
+                <Check className="w-4 h-4 text-orange-400" />
+                Bu modül aktive edildiğinde neler olur?
+              </h3>
+              <ul className="mt-4 space-y-3 text-xs leading-relaxed text-slate-300">
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-orange-400" />
+                  <span>
+                    {settings.coreExchangeAskInInquiry
+                      ? "Talep formunda müşteriye eski beyin iadesi seçeneği sorulur."
+                      : "Talep formunda seçenek gizlenir; hizmet yalnızca duyurulur."}
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-orange-400" />
+                  <span>Ana sayfada hizmet duyuru bandı yayınlanır.</span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-orange-400" />
+                  <span>
+                    Admin talepler listesinde &quot;Eski beyin iadesi&quot; işareti
+                    görünür.
+                  </span>
+                </li>
+                <li className="flex items-start gap-2">
+                  <Check className="w-3.5 h-3.5 mt-0.5 shrink-0 text-orange-400" />
+                  <span>
+                    Depozito, sipariş akışında tahsil edilecek tutar olarak taşınır.
+                  </span>
+                </li>
+              </ul>
+              <div className="mt-5 rounded-xl bg-white/5 border border-white/10 p-3">
+                <p className="text-[11px] text-slate-300">Güncel depozito</p>
+                <p className="text-lg font-extrabold text-orange-400 tabular-nums">
+                  {settings.coreDepositAmount.toLocaleString("tr-TR")} ₺
+                </p>
+              </div>
+            </aside>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

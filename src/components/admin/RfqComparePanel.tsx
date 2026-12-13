@@ -551,6 +551,15 @@ export default function RfqComparePanel({
                           <Clock className="w-3 h-3" />
                           {offer.shippingDays} iş günü
                         </span>
+                        <span className="mt-1 block text-[10px] font-medium text-slate-400 tabular-nums">
+                          Teklif:{" "}
+                          {new Date(offer.createdAt).toLocaleString("tr-TR", {
+                            day: "2-digit",
+                            month: "short",
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </span>
                       </div>
                     </div>
 

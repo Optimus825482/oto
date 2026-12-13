@@ -101,7 +101,8 @@ export default function PageContentAdminPage() {
       <div>
         <h1 className="text-xl font-extrabold text-navy-900">Sayfa İçerikleri</h1>
         <p className="text-sm text-slate-500">
-          Ana sayfadaki hero ve katalog metinlerini düzenleyin.
+          Vitrin metinleri burada düzenlenir; ürün kartları Ürün &amp; Stok
+          bölümünden gelir.
         </p>
       </div>
       <form

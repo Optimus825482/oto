@@ -1,19 +1,15 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import Link from "next/link";
 import {
   Activity,
   ArrowRight,
   BarChart3,
-  Building2,
   Calculator,
-  Clock3,
   ExternalLink,
-  FlaskConical,
   Inbox,
-  Loader2,
   MessageSquare,
   PackageCheck,
   Store,
@@ -55,6 +51,8 @@ interface OverviewData {
     createdAt: string;
   }[];
   trend: { date: string; pageViews: number; inquiries: number }[];
+  trendToday: { hour: number; pageViews: number; inquiries: number }[];
+  trendLive: { bucket: string; pageViews: number }[];
 }
 
 interface AdminUser {
@@ -85,6 +83,29 @@ const CHANNEL_LABELS: Record<string, string> = {
   PANEL: "Panel",
 };
 
+type TrendMode = "live" | "today" | "week";
+
+const TREND_TABS: { mode: TrendMode; label: string }[] = [
+  { mode: "live", label: "Anlık Ziyaretçi" },
+  { mode: "today", label: "Bugün" },
+  { mode: "week", label: "Son 7 Gün" },
+];
+
+const TREND_COPY: Record<TrendMode, { title: string; desc: string }> = {
+  live: {
+    title: "Anlık Ziyaretçi",
+    desc: "Son 30 dakika, 5 dakikalık kovalarla canlı sayfa görüntüleme.",
+  },
+  today: {
+    title: "Bugün",
+    desc: "Bugünün saatlik sayfa görüntüleme ve yeni talep dağılımı.",
+  },
+  week: {
+    title: "Son 7 Gün",
+    desc: "Sayfa görüntüleme ve yeni talep trendi.",
+  },
+};
+
 function formatDateTime(iso: string): string {
   return new Intl.DateTimeFormat("tr-TR", {
     day: "2-digit",
@@ -99,6 +120,8 @@ export default function AdminHomePage() {
   const [user, setUser] = useState<AdminUser | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [trendMode, setTrendMode] = useState<TrendMode>("week");
+  const trendTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   async function loadOverview(silent = false) {
     if (!silent) setLoading(true);
@@ -135,6 +158,39 @@ export default function AdminHomePage() {
   // Metrikler otomatik tazelenir: SSE olayları + 30 sn yoklama.
   useLiveRefresh(() => loadOverview(true));
 
+  function handleTrendTabKeyDown(event: React.KeyboardEvent<HTMLDivElement>) {
+    const currentIndex = TREND_TABS.findIndex((tab) => tab.mode === trendMode);
+    let nextIndex: number | null = null;
+    if (event.key === "ArrowRight") {
+      nextIndex = (currentIndex + 1) % TREND_TABS.length;
+    } else if (event.key === "ArrowLeft") {
+      nextIndex = (currentIndex - 1 + TREND_TABS.length) % TREND_TABS.length;
+    } else if (event.key === "Home") {
+      nextIndex = 0;
+    } else if (event.key === "End") {
+      nextIndex = TREND_TABS.length - 1;
+    }
+    if (nextIndex === null) return;
+    event.preventDefault();
+    setTrendMode(TREND_TABS[nextIndex].mode);
+    trendTabRefs.current[nextIndex]?.focus();
+  }
+
+  const trendCopy = TREND_COPY[trendMode];
+  const trendEmpty = data
+    ? trendMode === "live"
+      ? data.trendLive.every((row) => row.pageViews === 0)
+      : trendMode === "today"
+        ? data.trendToday.every((row) => row.pageViews === 0 && row.inquiries === 0)
+        : data.trend.length === 0
+    : true;
+  const trendEmptyText =
+    trendMode === "live"
+      ? "Son 30 dakikada henüz ziyaret kaydı yok."
+      : trendMode === "today"
+        ? "Bugün henüz sayfa görüntüleme ya da talep kaydı yok."
+        : "Son 7 günde henüz trend verisi yok.";
+
   const today = new Intl.DateTimeFormat("tr-TR", {
     weekday: "long",
     day: "numeric",
@@ -148,11 +204,12 @@ export default function AdminHomePage() {
     {
       href: "/admin/ayarlar",
       icon: Wallet,
-      title: "Sistem Ayarları",
-      desc: "Firma bilgileri, SMS/WhatsApp, kargo ve VIN API entegrasyonları.",
+      title: "Entegrasyonlar",
+      desc: "SMS/WhatsApp, kargo, VIN API, firma bilgileri ve ek hizmet ayarları.",
       links: [
         { href: "/admin/ayarlar", label: "Entegrasyonlar" },
         { href: "/admin/firma", label: "Firma Bilgileri" },
+        { href: "/admin/ek-hizmetler", label: "Ek Hizmetler" },
       ],
       badge: null,
     },
@@ -233,10 +290,6 @@ export default function AdminHomePage() {
             <ExternalLink className="h-4 w-4" />
             Siteyi Aç
           </Link>
-          <span className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700">
-            <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse motion-reduce:animate-none" />
-            Canlı güncelleniyor
-          </span>
         </div>
       </div>
 
@@ -320,32 +373,97 @@ export default function AdminHomePage() {
             })}
           </section>
 
-          {/* 7 günlük trend */}
-          {data.trend.length > 0 && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="text-sm font-bold text-navy-900">
-                    Son 7 Gün
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Sayfa görüntüleme ve yeni talep trendi
-                  </p>
-                </div>
-                <div className="flex items-center gap-4 text-[11px] font-semibold text-slate-600">
+          {/* Ziyaret ve talep trendi */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="text-sm font-bold text-navy-900">
+                  {trendCopy.title}
+                </h2>
+                <p className="text-xs text-slate-500">{trendCopy.desc}</p>
+              </div>
+              <div
+                role="tablist"
+                aria-label="Trend dönemi"
+                onKeyDown={handleTrendTabKeyDown}
+                className="inline-flex rounded-xl border border-slate-200 bg-slate-100/80 p-1"
+              >
+                {TREND_TABS.map((tab, index) => {
+                  const active = tab.mode === trendMode;
+                  return (
+                    <button
+                      key={tab.mode}
+                      ref={(element) => {
+                        trendTabRefs.current[index] = element;
+                      }}
+                      type="button"
+                      role="tab"
+                      id={`trend-tab-${tab.mode}`}
+                      aria-selected={active}
+                      aria-controls="trend-panel"
+                      tabIndex={active ? 0 : -1}
+                      onClick={() => setTrendMode(tab.mode)}
+                      className={`rounded-lg px-3 py-1.5 text-[11px] font-bold transition-[background-color,color,box-shadow,transform] duration-150 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-orange-400 focus-visible:ring-offset-1 motion-reduce:transition-none ${
+                        active
+                          ? "bg-navy-900 text-white shadow-sm"
+                          : "text-slate-600 hover:bg-white hover:text-navy-900"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+            <div
+              id="trend-panel"
+              role="tabpanel"
+              aria-labelledby={`trend-tab-${trendMode}`}
+            >
+              <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
+                {trendMode === "live" && (
+                  <div>
+                    <p
+                      className="text-3xl font-extrabold leading-none text-navy-900 tabular-nums"
+                      aria-live="polite"
+                    >
+                      {kpis.liveVisitors}
+                      <span className="ml-1.5 text-sm font-semibold text-slate-500">
+                        kişi
+                      </span>
+                    </p>
+                    <p className="mt-1 text-[11px] font-medium text-slate-500">
+                      şu an sitede · bugün tekil: {kpis.todayUnique}
+                    </p>
+                  </div>
+                )}
+                <div className="ml-auto flex items-center gap-4 text-[11px] font-semibold text-slate-600">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full bg-orange-500" />
                     Görüntüleme
                   </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="h-2 w-2 rounded-full bg-navy-900" />
-                    Talep
-                  </span>
+                  {trendMode !== "live" && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2 w-2 rounded-full bg-navy-900" />
+                      Talep
+                    </span>
+                  )}
                 </div>
               </div>
-              <AdminTrendChart trend={data.trend} />
-            </section>
-          )}
+              {trendEmpty ? (
+                <p className="mt-4 flex h-56 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/60 px-4 text-center text-xs font-medium text-slate-500">
+                  {trendEmptyText}
+                </p>
+              ) : (
+                <AdminTrendChart
+                  mode={trendMode}
+                  trend={data.trend}
+                  trendToday={data.trendToday}
+                  trendLive={data.trendLive}
+                />
+              )}
+            </div>
+          </section>
 
           {/* Modül kartları */}
           <section>

@@ -161,6 +161,10 @@ model Inquiry {
   partCode           String?
   normalizedPartCode String?
   vin                String?
+  coreExchange       Boolean?
+  coreExchangeDeposit Float?
+  vinProgramming     Boolean?
+  vinProgrammingFee  Float?
   decodedVehicleJson Json?
   category           PartCategory    @default(ECU)
   brand              String?
@@ -322,6 +326,10 @@ model SystemSetting {
   coreDepositAmount    Float    @default(1500)
   enableVinProgramming Boolean  @default(true)
   vinProgrammingFee    Float    @default(1500)
+  coreExchangeDescription    String  @default("")
+  coreExchangeAskInInquiry   Boolean @default(true)
+  vinProgrammingDescription  String  @default("")
+  vinProgrammingAskInInquiry Boolean @default(true)
   enableB2bDealers     Boolean  @default(true)
   b2bDiscountPercent   Float    @default(8)
   companyName          String   @default("OtoBeyinPazari.com")

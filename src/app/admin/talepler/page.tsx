@@ -10,12 +10,14 @@ import {
   CheckCircle2,
   ChevronRight,
   FlaskConical,
+  Inbox,
   Loader2,
   MapPin,
   MessageSquare,
   RefreshCw,
   Search,
   Send,
+  Truck,
   Users,
 } from "lucide-react";
 import RfqComparePanel, {
@@ -53,26 +55,52 @@ interface AdminSupplierRow {
   user?: { phone: string | null } | null;
 }
 
-type FilterTab = "ALL" | "NEW" | "QUOTES" | "OFFER_SENT" | "ORDER";
+/** Talep listesi filtreleri (üst ana sekme: Talepler). */
+type FilterTab = "ALL" | "NEW" | "PUBLISHED";
 
 const FILTER_TABS: { key: FilterTab; label: string }[] = [
   { key: "ALL", label: "Tümü" },
   { key: "NEW", label: "Yeni" },
-  { key: "QUOTES", label: "Teklif Gelen" },
-  { key: "OFFER_SENT", label: "Teklif Gönderilen" },
-  { key: "ORDER", label: "Sipariş" },
+  { key: "PUBLISHED", label: "Yayınlananlar" },
 ];
 
-const ORDER_STATUSES = new Set([
-  "PAID",
-  "SUPPLIER_SHIPPED",
-  "IN_TEST_LAB",
-  "TEST_PASSED",
-  "TEST_FAILED",
-  "SHIPPED_TO_CUSTOMER",
-  "DELIVERED",
-  "RETURN_REQUESTED",
+/** Yayınlanmış ve teklif süreci ilerlemiş durumlar — Tedarik sekmesinin evreni. */
+const PUBLISHED_STATUSES = new Set([
+  "BROADCASTED",
+  "QUOTES_RECEIVED",
+  "OFFER_SENT",
 ]);
+
+type MainTab = "INQUIRIES" | "SUPPLY";
+
+function matchesInquirySearch(item: AdminInquiry, query: string): boolean {
+  if (!query) return true;
+  return (
+    item.code.toLowerCase().includes(query) ||
+    (item.partCode ?? "").toLowerCase().includes(query) ||
+    (item.brand ?? "").toLowerCase().includes(query) ||
+    (item.customerName ?? "").toLowerCase().includes(query) ||
+    item.customerPhone.toLowerCase().includes(query)
+  );
+}
+
+function compareNewestFirst(a: AdminInquiry, b: AdminInquiry): number {
+  return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+}
+
+/** Kabul edilen tedarikçi: seçili teklif veya ACCEPTED durumundaki kayıt. */
+function getAcceptedOffer(item: AdminInquiry) {
+  return (
+    item.offers.find((offer) => offer.id === item.selectedOfferId) ??
+    item.offers.find((offer) => offer.status === "ACCEPTED") ??
+    null
+  );
+}
+
+function getLowestOfferPrice(item: AdminInquiry): number | null {
+  if (item.offers.length === 0) return null;
+  return Math.min(...item.offers.map((offer) => offer.purchasePrice));
+}
 
 type BroadcastChannel = "SMS" | "WHATSAPP" | "PANEL";
 
@@ -103,6 +131,48 @@ function getStatusPillClass(status: string): string {
     default:
       return "bg-slate-100 text-slate-700 border-slate-200";
   }
+}
+
+/** API yeni hizmet alanlarını döner; tip geçişi tek yerde tutulur. */
+type InquiryServiceFlags = {
+  coreExchange: boolean | null;
+  coreExchangeDeposit: number | null;
+  vinProgramming: boolean | null;
+  vinProgrammingFee: number | null;
+};
+
+function ServiceBadges({
+  inquiry,
+  className = "",
+}: {
+  inquiry: AdminInquiry;
+  className?: string;
+}) {
+  const flags = inquiry as unknown as InquiryServiceFlags;
+  const hasCoreExchange = flags.coreExchange === true;
+  const hasVinProgramming = flags.vinProgramming === true;
+  if (!hasCoreExchange && !hasVinProgramming) return null;
+
+  return (
+    <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
+      {hasCoreExchange && (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-800 text-[10px] font-bold whitespace-nowrap">
+          Eski beyin iadesi
+          {typeof flags.coreExchangeDeposit === "number"
+            ? ` · ${formatTRY(flags.coreExchangeDeposit)}`
+            : ""}
+        </span>
+      )}
+      {hasVinProgramming && (
+        <span className="inline-flex items-center px-2 py-0.5 rounded-full border border-sky-200 bg-sky-50 text-sky-800 text-[10px] font-bold whitespace-nowrap">
+          VIN programlama
+          {typeof flags.vinProgrammingFee === "number"
+            ? ` · ${formatTRY(flags.vinProgrammingFee)}`
+            : ""}
+        </span>
+      )}
+    </div>
+  );
 }
 
 interface BroadcastFeedback {
@@ -398,6 +468,7 @@ function InquiryDetailDialog({
             >
               {INQUIRY_STATUS_LABELS[inquiry.status] || inquiry.status}
             </span>
+            <ServiceBadges inquiry={inquiry} />
           </div>
           <BroadcastSection
             key={inquiry.id}
@@ -415,6 +486,7 @@ export default function AdminDashboardPage() {
   const [notifications, setNotifications] = useState<NotificationLogItem[]>([]);
   const [inquiries, setInquiries] = useState<AdminInquiry[]>([]);
   const [detailInquiryId, setDetailInquiryId] = useState<string>("");
+  const [mainTab, setMainTab] = useState<MainTab>("INQUIRIES");
   const [activeTab, setActiveTab] = useState<FilterTab>("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [loading, setLoading] = useState(true);
@@ -464,32 +536,32 @@ export default function AdminDashboardPage() {
 
   const filteredInquiries = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    return inquiries.filter((item) => {
-      if (activeTab === "NEW" && item.status !== "NEW") return false;
-      if (
-        activeTab === "QUOTES" &&
-        item.status !== "BROADCASTED" &&
-        item.status !== "QUOTES_RECEIVED"
-      ) {
-        return false;
-      }
-      if (activeTab === "OFFER_SENT" && item.status !== "OFFER_SENT") {
-        return false;
-      }
-      if (activeTab === "ORDER" && !ORDER_STATUSES.has(item.status)) {
-        return false;
-      }
-
-      if (!q) return true;
-      return (
-        item.code.toLowerCase().includes(q) ||
-        (item.partCode ?? "").toLowerCase().includes(q) ||
-        (item.brand ?? "").toLowerCase().includes(q) ||
-        (item.customerName ?? "").toLowerCase().includes(q) ||
-        item.customerPhone.toLowerCase().includes(q)
-      );
-    });
+    return inquiries
+      .filter((item) => {
+        if (activeTab === "NEW" && item.status !== "NEW") return false;
+        if (
+          activeTab === "PUBLISHED" &&
+          !PUBLISHED_STATUSES.has(item.status)
+        ) {
+          return false;
+        }
+        return matchesInquirySearch(item, q);
+      })
+      .sort(compareNewestFirst);
   }, [inquiries, activeTab, searchQuery]);
+
+  /** Tedarik sekmesi: yayınlanmış, teklifleri gelen/incelenen ve anlaşılan talepler. */
+  const supplyInquiries = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return inquiries
+      .filter(
+        (item) => PUBLISHED_STATUSES.has(item.status) && matchesInquirySearch(item, q)
+      )
+      .sort(compareNewestFirst);
+  }, [inquiries, searchQuery]);
+
+  const visibleInquiries =
+    mainTab === "INQUIRIES" ? filteredInquiries : supplyInquiries;
 
   const detailInquiry = useMemo(() => {
     return inquiries.find((item) => item.id === detailInquiryId) ?? null;
@@ -525,6 +597,61 @@ export default function AdminDashboardPage() {
           />
           <span>Yenile</span>
         </button>
+      </div>
+
+      {/* Ana sekmeler: Talepler / Tedarik */}
+      <div
+        role="tablist"
+        aria-label="Talep görünümü"
+        className="flex w-full items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-2xs"
+        onKeyDown={(event) => {
+          if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+          event.preventDefault();
+          setMainTab((prev) => (prev === "INQUIRIES" ? "SUPPLY" : "INQUIRIES"));
+        }}
+      >
+        {(
+          [
+            {
+              key: "INQUIRIES",
+              label: "Talepler",
+              count: filteredInquiries.length,
+              icon: Inbox,
+            },
+            {
+              key: "SUPPLY",
+              label: "Tedarik",
+              count: supplyInquiries.length,
+              icon: Truck,
+            },
+          ] as const
+        ).map((tab) => {
+          const active = mainTab === tab.key;
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              onClick={() => setMainTab(tab.key)}
+              className={`inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-bold transition-[background-color,color,transform] duration-150 active:scale-[0.98] cursor-pointer ${
+                active ? "bg-navy-900 text-white" : "text-slate-600 hover:bg-slate-100"
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              <span>{tab.label}</span>
+              <span
+                className={`rounded-full px-2 py-0.5 text-[10px] font-bold tabular-nums ${
+                  active ? "bg-white/15 text-white" : "bg-slate-100 text-slate-600"
+                }`}
+              >
+                {tab.count}
+              </span>
+            </button>
+          );
+        })}
       </div>
 
       <section className="grid grid-cols-3 gap-3">
@@ -578,10 +705,17 @@ export default function AdminDashboardPage() {
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-base font-bold text-navy-900 flex items-center gap-2">
                 <Activity className="w-4 h-4 text-orange-500" />
-                <span>Gelen talepler ({filteredInquiries.length})</span>
+                <span>
+                  {mainTab === "INQUIRIES"
+                    ? "Gelen talepler"
+                    : "Tedarik aşamasında"}{" "}
+                  ({visibleInquiries.length})
+                </span>
               </h2>
               <span className="text-xs text-slate-500">
-                Detay için satıra dokunun
+                {mainTab === "INQUIRIES"
+                  ? "Detay için satıra dokunun"
+                  : "Teklifler ve kabul edilen tedarikçi detayda"}
               </span>
             </div>
 
@@ -597,35 +731,44 @@ export default function AdminDashboardPage() {
               />
             </div>
 
-            {/* Status Filter Tabs */}
-            <div className="flex flex-wrap gap-1.5">
-              {FILTER_TABS.map((tab) => {
-                const active = activeTab === tab.key;
-                return (
-                  <button
-                    key={tab.key}
-                    type="button"
-                    onClick={() => setActiveTab(tab.key)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
-                      active
-                        ? "bg-navy-900 text-white"
-                        : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                    }`}
-                  >
-                    {tab.label}
-                  </button>
-                );
-              })}
-            </div>
+            {/* Status Filter Tabs — yalnız Talepler sekmesinde */}
+            {mainTab === "INQUIRIES" ? (
+              <div className="flex flex-wrap gap-1.5">
+                {FILTER_TABS.map((tab) => {
+                  const active = activeTab === tab.key;
+                  return (
+                    <button
+                      key={tab.key}
+                      type="button"
+                      onClick={() => setActiveTab(tab.key)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                        active
+                          ? "bg-navy-900 text-white"
+                          : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                      }`}
+                    >
+                      {tab.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : (
+              <p className="text-xs text-slate-500">
+                Tedarikçilere yayınlanmış, fiyat teklifleri gelen ve tedarikçiyle
+                anlaşılmış talepler; en yeni en üstte listelenir.
+              </p>
+            )}
           </div>
 
           {loading ? (
             <div className="p-8 text-center text-sm text-slate-500">
               Talepler yükleniyor...
             </div>
-          ) : filteredInquiries.length === 0 ? (
+          ) : visibleInquiries.length === 0 ? (
             <div className="p-8 text-center text-sm text-slate-500">
-              Bu filtreye uygun talep bulunamadı.
+              {mainTab === "INQUIRIES"
+                ? "Bu filtreye uygun talep bulunamadı."
+                : "Tedarik aşamasında talep bulunamadı. Talepleri tedarikçilere yayınladığınızda burada listelenir."}
             </div>
           ) : (
             <>
@@ -649,6 +792,11 @@ export default function AdminDashboardPage() {
                       <th className="text-right font-semibold px-4 py-2.5">
                         Teklif
                       </th>
+                      {mainTab === "SUPPLY" && (
+                        <th className="text-left font-semibold px-4 py-2.5">
+                          Kabul edilen tedarikçi
+                        </th>
+                      )}
                       <th className="text-left font-semibold px-4 py-2.5">
                         Tarih
                       </th>
@@ -658,7 +806,12 @@ export default function AdminDashboardPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filteredInquiries.map((item) => (
+                    {visibleInquiries.map((item) => {
+                      const acceptedOffer =
+                        mainTab === "SUPPLY" ? getAcceptedOffer(item) : null;
+                      const lowestPrice =
+                        mainTab === "SUPPLY" ? getLowestOfferPrice(item) : null;
+                      return (
                       <tr
                         key={item.id}
                         onClick={() => setDetailInquiryId(item.id)}
@@ -674,6 +827,7 @@ export default function AdminDashboardPage() {
                           <p className="text-xs text-slate-500 truncate">
                             {item.partCode || item.category}
                           </p>
+                          <ServiceBadges inquiry={item} className="mt-1" />
                         </td>
                         <td className="px-4 py-3 min-w-0">
                           <p className="text-slate-900 truncate">
@@ -702,7 +856,25 @@ export default function AdminDashboardPage() {
                           >
                             {item.offers.length}
                           </span>
+                          {lowestPrice !== null && (
+                            <p className="mt-1 text-[10px] font-semibold text-slate-500 tabular-nums">
+                              {formatTRY(lowestPrice)}'den
+                            </p>
+                          )}
                         </td>
+                        {mainTab === "SUPPLY" && (
+                          <td className="px-4 py-3 min-w-0">
+                            {acceptedOffer ? (
+                              <span className="inline-flex max-w-[12rem] truncate rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-800">
+                                {acceptedOffer.supplier.companyName}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-slate-400">
+                                Henüz anlaşılmadı
+                              </span>
+                            )}
+                          </td>
+                        )}
                         <td className="px-4 py-3 text-xs text-slate-500 whitespace-nowrap">
                           {new Date(item.createdAt).toLocaleDateString("tr-TR")}
                         </td>
@@ -721,14 +893,20 @@ export default function AdminDashboardPage() {
                           </button>
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
 
               {/* Mobile card list */}
               <ul className="md:hidden divide-y divide-slate-100">
-                {filteredInquiries.map((item) => (
+                {visibleInquiries.map((item) => {
+                  const acceptedOffer =
+                    mainTab === "SUPPLY" ? getAcceptedOffer(item) : null;
+                  const lowestPrice =
+                    mainTab === "SUPPLY" ? getLowestOfferPrice(item) : null;
+                  return (
                   <li key={item.id}>
                     <button
                       type="button"
@@ -758,6 +936,7 @@ export default function AdminDashboardPage() {
                             {item.customerName || "Müşteri"} •{" "}
                             {item.customerPhone}
                           </p>
+                          <ServiceBadges inquiry={item} className="mt-1.5" />
                           <p className="text-[11px] text-slate-400 mt-1">
                             {new Date(item.createdAt).toLocaleString("tr-TR")}
                           </p>
@@ -772,6 +951,16 @@ export default function AdminDashboardPage() {
                           >
                             {item.offers.length} Teklif
                           </span>
+                          {lowestPrice !== null && (
+                            <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
+                              {formatTRY(lowestPrice)}'den
+                            </span>
+                          )}
+                          {acceptedOffer && (
+                            <span className="inline-flex max-w-[11rem] truncate rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                              {acceptedOffer.supplier.companyName}
+                            </span>
+                          )}
                           <span className="inline-flex items-center gap-1 text-xs font-semibold text-navy-900">
                             Detay
                             <ChevronRight className="w-3.5 h-3.5 text-orange-500" />
@@ -780,7 +969,8 @@ export default function AdminDashboardPage() {
                       </div>
                     </button>
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </>
           )}
