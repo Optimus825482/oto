@@ -458,8 +458,8 @@ export async function getGrowthToolSettings(): Promise<GrowthToolSettingsDTO> {
     const row = await prisma.systemSetting.findUnique({ where: { id: "default" } });
     return {
       clarityProjectId: row?.clarityProjectId || "",
-      pagespeedApiKey: row?.pagespeedApiKey || "",
-      serpApiKey: row?.serpApiKey || "",
+      pagespeedApiKey: decryptSecret(row?.pagespeedApiKey || ""),
+      serpApiKey: decryptSecret(row?.serpApiKey || ""),
       analyticsRetentionDays: row?.analyticsRetentionDays ?? 90,
     };
   } catch {

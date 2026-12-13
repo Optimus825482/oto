@@ -175,7 +175,11 @@ interface IyziResponse {
 }
 
 function iyzicoProvider(apiKey: string, secretKey: string): PaymentProvider {
-  const baseUrl = process.env.IYZICO_BASE_URL || "https://sandbox-api.iyzipay.com";
+  const baseUrl =
+    process.env.IYZICO_BASE_URL ||
+    (process.env.NODE_ENV === "production"
+      ? "https://api.iyzipay.com"
+      : "https://sandbox-api.iyzipay.com");
   if (process.env.NODE_ENV === "production" && /sandbox/i.test(baseUrl)) {
     console.warn(
       "[IYZICO] Production'da sandbox adresi kullanılıyor; canlı için IYZICO_BASE_URL=https://api.iyzipay.com olmalı."

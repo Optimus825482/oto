@@ -61,6 +61,7 @@ enum PaymentTxnStatus {
   FAILED
   DUPLICATE
   EXPIRED
+  REFUNDED
 }
 
 enum RefundStatus {
@@ -595,9 +596,11 @@ model RateLimitBucket {
   key         String   @id
   count       Int      @default(0)
   windowStart DateTime @default(now())
+  expiresAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   @@index([windowStart])
+  @@index([expiresAt])
 }
 // --- security-audit (bitiş) ---
 

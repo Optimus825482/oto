@@ -22,8 +22,21 @@ export async function GET(req: Request) {
   }
 
   const { skip, take } = getPagination(req);
+  const { searchParams } = new URL(req.url);
+  const q = searchParams.get("q")?.trim();
 
   const orders = await prisma.order.findMany({
+    ...(q
+      ? {
+          where: {
+            OR: [
+              { orderNo: { contains: q, mode: "insensitive" } },
+              { inquiry: { code: { contains: q, mode: "insensitive" } } },
+              { inquiry: { partCode: { contains: q, mode: "insensitive" } } },
+            ],
+          },
+        }
+      : {}),
     orderBy: { createdAt: "desc" },
     skip,
     take,
@@ -33,6 +46,33 @@ export async function GET(req: Request) {
       testLabRecord: true,
     },
   });
+
+  if (auth.user.role === "TECHNICIAN") {
+    const sanitized = orders.map((order) => ({
+      ...order,
+      customerPrice: 0,
+      purchasePrice: 0,
+      shippingCost: 0,
+      netProfit: 0,
+      deliveryAddress: null,
+      taxInfoJson: null,
+      inquiry: {
+        ...order.inquiry,
+        customerName: null,
+        customerPhone: "",
+        customerEmail: null,
+      },
+      supplier: order.supplier
+        ? {
+            ...order.supplier,
+            iban: null,
+            taxNumber: null,
+            balance: 0,
+          }
+        : null,
+    }));
+    return NextResponse.json({ orders: sanitized });
+  }
 
   return NextResponse.json({ orders });
 }

@@ -36,7 +36,7 @@ export async function getRateLimitState(
   try {
     const bucket = await prisma.rateLimitBucket.findUnique({ where: { key } });
     if (!bucket) return { limited: false, count: 0, resetAt: null };
-    const resetAt = new Date(bucket.windowStart.getTime() + opts.windowMs);
+    const resetAt = bucket.expiresAt ?? new Date(bucket.windowStart.getTime() + opts.windowMs);
     if (resetAt.getTime() <= now.getTime()) {
       return { limited: false, count: 0, resetAt: null };
     }
@@ -61,23 +61,23 @@ export async function registerRateLimitHit(
   opts: RateLimitOptions,
   now: Date = new Date()
 ): Promise<void> {
-  const windowFloor = new Date(now.getTime() - opts.windowMs);
+  const expiresAt = new Date(now.getTime() + opts.windowMs);
   try {
     // Aktif pencere varsa atomik artır.
     const updated = await prisma.rateLimitBucket.updateMany({
-      where: { key, windowStart: { gt: windowFloor } },
+      where: { key, expiresAt: { gt: now } },
       data: { count: { increment: 1 } },
     });
     if (updated.count === 0) {
       // Kayıt yok ya da pencere bitmiş: yeni pencere başlat.
       await prisma.rateLimitBucket.upsert({
         where: { key },
-        create: { key, count: 1, windowStart: now },
-        update: { count: 1, windowStart: now },
+        create: { key, count: 1, windowStart: now, expiresAt },
+        update: { count: 1, windowStart: now, expiresAt },
       });
     }
     if (Math.random() < PRUNE_PROBABILITY) {
-      void pruneRateLimitBuckets(opts.windowMs, now);
+      void pruneRateLimitBuckets(now);
     }
   } catch (err) {
     console.error("[rate-limit] yazma hatası:", err);
@@ -94,12 +94,11 @@ export async function resetRateLimit(key: string): Promise<void> {
 
 /** Süresi dolmuş sayaçları temizler. */
 export async function pruneRateLimitBuckets(
-  windowMs: number,
   now: Date = new Date()
 ): Promise<void> {
   try {
     await prisma.rateLimitBucket.deleteMany({
-      where: { windowStart: { lt: new Date(now.getTime() - windowMs) } },
+      where: { expiresAt: { lt: now } },
     });
   } catch (err) {
     console.error("[rate-limit] temizlik hatası:", err);

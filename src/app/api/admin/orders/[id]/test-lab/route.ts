@@ -1,11 +1,21 @@
+import crypto from "node:crypto";
 import { publishChange } from "@/lib/events";
 import type { Prisma } from "@prisma/client";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { recordAudit } from "@/lib/audit";
 import { roundMoney } from "@/lib/money";
 import { normalizePartCode } from "@/lib/vin";
+
+const ALLOWED_ORDER_STATUSES = new Set([
+  "PAID",
+  "SUPPLIER_SHIPPED",
+  "IN_TEST_LAB",
+  "TEST_PASSED",
+  "TEST_FAILED",
+]);
 
 const testLabSchema = z.object({
   serialNo: z.string().min(1, "Seri numarası zorunludur."),
@@ -71,8 +81,14 @@ export async function POST(
     return NextResponse.json({ error: "Sipariş bulunamadı." }, { status: 404 });
   }
 
+  if (!ALLOWED_ORDER_STATUSES.has(order.status) || order.paymentStatus === "REFUNDED") {
+    return NextResponse.json(
+      { error: "Bu durumdaki sipariş için test lab sonucu girilemez." },
+      { status: 409 }
+    );
+  }
+
   const isPass = parsed.data.result === "PASS";
-  const certificateCode = isPass ? `CERT-${order.inquiry.code}` : null;
   const orderStatus = isPass ? "TEST_PASSED" : "TEST_FAILED";
   const creditAmount = roundMoney(order.purchasePrice);
 
@@ -81,13 +97,17 @@ export async function POST(
   const testRecord = await withTransaction(async (tx) => {
     const previous = await tx.testLabRecord.findUnique?.({
       where: { orderId: order.id },
-      select: { result: true },
+      select: { result: true, certificateCode: true },
     });
+
+    const certificateCode = isPass
+      ? previous?.certificateCode || `CERT-${crypto.randomBytes(9).toString("hex").toUpperCase()}`
+      : null;
 
     // Aynı sipariş için hakedişin idempotent olması: kayıt varsa tekrar verilmez.
     const existingCredit = await tx.supplierLedgerEntry.findFirst?.({
       where: { orderId: order.id, type: "CREDIT_EARNED" },
-      select: { id: true },
+      select: { id: true, amount: true },
     });
 
     const record = await tx.testLabRecord.upsert({
@@ -181,10 +201,32 @@ export async function POST(
         }
       }
     } else if (order.supplierId && order.supplier) {
-      // PASS→FAIL: daha önce verilen hakedişi geri al.
-      if (existingCredit) {
-        await tx.supplierLedgerEntry.delete?.({
-          where: { id: existingCredit.id },
+      // PASS→FAIL: mevcut hakedişi silmek yerine ters kayıt (DEDUCTION_DEFECT) yaz.
+      const existingReversal = existingCredit
+        ? await tx.supplierLedgerEntry.findFirst?.({
+            where: { orderId: order.id, type: "DEDUCTION_DEFECT" },
+            select: { id: true },
+          })
+        : null;
+      const shouldReverseCredit = Boolean(existingCredit && !existingReversal);
+      const reversalAmount = existingCredit
+        ? roundMoney(
+            typeof (existingCredit as { amount?: number }).amount === "number"
+              ? (existingCredit as { amount: number }).amount
+              : creditAmount
+          )
+        : 0;
+
+      if (shouldReverseCredit && reversalAmount > 0) {
+        await tx.supplierLedgerEntry.create({
+          data: {
+            supplierId: order.supplierId,
+            orderId: order.id,
+            type: "DEDUCTION_DEFECT",
+            amount: -reversalAmount,
+            description: `${order.orderNo} Test Lab Başarısız — Hakediş İptali`,
+            status: "SETTLED",
+          },
         });
       }
 
@@ -197,17 +239,18 @@ export async function POST(
 
         await tx.supplierProfile.update({
           where: { id: order.supplierId },
-          data: existingCredit
-            ? {
-                defectCount: { increment: 1 },
-                rating: nextRating,
-                balance: { decrement: creditAmount },
-                totalDelivered: { decrement: 1 },
-              }
-            : {
-                defectCount: { increment: 1 },
-                rating: nextRating,
-              },
+          data:
+            shouldReverseCredit && reversalAmount > 0
+              ? {
+                  defectCount: { increment: 1 },
+                  rating: nextRating,
+                  balance: { decrement: reversalAmount },
+                  totalDelivered: { decrement: 1 },
+                }
+              : {
+                  defectCount: { increment: 1 },
+                  rating: nextRating,
+                },
         });
       }
     }
@@ -216,5 +259,17 @@ export async function POST(
   });
 
   publishChange();
+  await recordAudit({
+    actor: auth.user,
+    action: "ORDER_TEST_LAB",
+    entity: "Order",
+    entityId: order.id,
+    after: {
+      result: parsed.data.result,
+      orderStatus,
+      certificateCode: testRecord.certificateCode,
+    },
+    request: req,
+  });
   return NextResponse.json({ testRecord, orderStatus, autoLearnedPart });
 }

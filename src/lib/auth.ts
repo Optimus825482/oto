@@ -28,6 +28,14 @@ function getJwtSecret(): Uint8Array {
       "otobeyinpazari-local-dev-secret-key-2026-change-in-prod"
     );
   }
+  if (
+    process.env.NODE_ENV === "production" &&
+    (secret.length < 32 || /change-in-prod|example|local-dev/i.test(secret))
+  ) {
+    throw new Error(
+      "JWT_SECRET production ortamı için yeterince güçlü değil (en az 32 karakter ve varsayılan değerlerden farklı olmalı)."
+    );
+  }
   return new TextEncoder().encode(secret);
 }
 

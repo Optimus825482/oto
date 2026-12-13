@@ -7,7 +7,6 @@ import {
 } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { publishChange } from "@/lib/events";
-import { generateCargoLabel } from "@/lib/adapters/cargo";
 import { notifyAsync, sendNotification } from "@/lib/adapters/notifications";
 import {
   getPaymentProviderFor,
@@ -142,10 +141,9 @@ async function createOrderFromPayment(
         where: { id: payment.id },
         data: { status: PaymentTxnStatus.DUPLICATE },
       });
-      return null;
+      return { duplicate: true as const, inquiry, paymentId: payment.id, amount: payment.amount };
     }
 
-    const inbound = isStockSale ? null : generateCargoLabel("INBOUND_TO_HUB", orderNo);
     const order = await tx.order.create({
       data: {
         orderNo,
@@ -159,8 +157,6 @@ async function createOrderFromPayment(
         discount,
         paymentStatus: "ESCROW_HELD",
         paymentRef,
-        inboundCargoCode: inbound?.cargoCode,
-        inboundTrackingNo: inbound?.trackingNo,
         deliveryAddress: details.deliveryAddress,
         invoiceType: details.invoiceType,
         taxInfoJson: details.taxInfo as Prisma.InputJsonValue | undefined,
@@ -199,6 +195,17 @@ async function createOrderFromPayment(
   });
 
   if (!result) return;
+  if ("duplicate" in result) {
+    publishChange();
+    notifyAsync({
+      channel: "PANEL",
+      recipient: "ADMIN",
+      template: "DUPLICATE_PAYMENT_ALERT",
+      message: `DİKKAT: ${result.inquiry.code} talebi için çift tahsilat tespit edildi (Ödeme: ${result.paymentId}, Tutar: ${result.amount} ₺). Ödeme bazlı iade gereklidir.`,
+      relatedInquiryId: result.inquiry.id,
+    });
+    return;
+  }
   publishChange();
   try {
     await sendNotification({
@@ -385,7 +392,13 @@ const refundFail = (status: number, error: string): RefundOrderResult => ({
  */
 export async function refundOrder(
   orderId: string,
-  opts: { amount?: number; reason?: string; actorId?: string; ip?: string } = {}
+  opts: {
+    amount?: number;
+    reason?: string;
+    refundReasonType?: "DEFECT" | "WITHDRAWAL";
+    actorId?: string;
+    ip?: string;
+  } = {}
 ): Promise<RefundOrderResult> {
   const order = await prisma.order.findUnique({
     where: { id: orderId },
@@ -522,29 +535,39 @@ export async function refundOrder(
           where: { id: order.inquiryId },
           data: { status: "CANCELLED" },
         });
-        const deduction = order.supplierId ? roundMoney(order.purchasePrice) : 0;
-        if (order.supplierId && deduction > 0) {
-          // Aynı sipariş için ikinci kez düşüm yazılmasın.
-          const existing = await tx.supplierLedgerEntry.findFirst({
-            where: { orderId: order.id, type: "DEDUCTION_DEFECT" },
-            select: { id: true },
+        const isWithdrawal = opts.refundReasonType === "WITHDRAWAL";
+        if (order.supplierId && !isWithdrawal) {
+          // Yalnızca daha önce CREDIT_EARNED yazılmışsa ve en fazla o tutar kadar kesinti yapılır.
+          const earned = await tx.supplierLedgerEntry.findFirst({
+            where: { orderId: order.id, type: "CREDIT_EARNED" },
+            select: { id: true, amount: true },
           });
-          if (!existing) {
-            await tx.supplierLedgerEntry.create({
-              data: {
-                supplierId: order.supplierId,
-                orderId: order.id,
-                type: "DEDUCTION_DEFECT",
-                amount: -deduction,
-                description: `İade — ${order.orderNo}`,
-                status: "SETTLED",
-              },
+          const deduction = earned
+            ? Math.min(roundMoney(earned.amount), roundMoney(order.purchasePrice))
+            : 0;
+          if (deduction > 0) {
+            // Aynı sipariş için ikinci kez düşüm yazılmasın.
+            const existing = await tx.supplierLedgerEntry.findFirst({
+              where: { orderId: order.id, type: "DEDUCTION_DEFECT" },
+              select: { id: true },
             });
-            await tx.supplierProfile.update({
-              where: { id: order.supplierId },
-              data: { balance: { decrement: deduction } },
-            });
-            supplierDeduction = deduction;
+            if (!existing) {
+              await tx.supplierLedgerEntry.create({
+                data: {
+                  supplierId: order.supplierId,
+                  orderId: order.id,
+                  type: "DEDUCTION_DEFECT",
+                  amount: -deduction,
+                  description: `İade — ${order.orderNo}`,
+                  status: "SETTLED",
+                },
+              });
+              await tx.supplierProfile.update({
+                where: { id: order.supplierId },
+                data: { balance: { decrement: deduction } },
+              });
+              supplierDeduction = deduction;
+            }
           }
         }
       }

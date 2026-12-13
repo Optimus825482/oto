@@ -37,7 +37,7 @@
     {
       "name": "Hızlı Beyin / Şase Sorgu",
       "short_name": "Hızlı Sorgu",
-      "url": "/#hizli-talep",
+      "url": "/#talep",
       "icons": [{ "src": "/icons/icon-192x192.png", "sizes": "192x192" }]
     },
     {

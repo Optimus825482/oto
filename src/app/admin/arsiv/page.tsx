@@ -133,10 +133,11 @@ const CATEGORY_BADGE_STYLES: Record<string, string> = {
 
 function escapeCsvCell(value: string | number | boolean | null | undefined): string {
   const raw = value == null ? "" : String(value);
-  if (/[",\r\n;]/.test(raw)) {
-    return `"${raw.replace(/"/g, '""')}"`;
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  if (/[",\r\n;]/.test(safe)) {
+    return `"${safe.replace(/"/g, '""')}"`;
   }
-  return raw;
+  return safe;
 }
 
 export default function AdminArchivePage() {

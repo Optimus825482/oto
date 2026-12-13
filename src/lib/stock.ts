@@ -16,7 +16,7 @@ export async function findStockByCodes(
   if (codes.length === 0) return result;
 
   const rows = await prisma.product.findMany({
-    where: { normalizedCode: { in: codes }, stockQty: { gt: 0 } },
+    where: { normalizedCode: { in: codes }, isActive: true, stockQty: { gt: 0 } },
   });
   for (const row of rows) {
     if (!row.normalizedCode) continue;

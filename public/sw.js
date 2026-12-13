@@ -74,9 +74,17 @@ self.addEventListener("fetch", (event) => {
   // Kişisel / hassas sayfalar: asla önbelleğe yazılmaz (network-only, çevrimdışıysa /offline)
   if (
     request.mode === "navigate" &&
-    ["/teklif", "/takip", "/sertifika", "/tedarikci"].some(
-      (p) => url.pathname === p || url.pathname.startsWith(p + "/")
-    )
+    [
+      "/admin",
+      "/hesabim",
+      "/odeme",
+      "/giris",
+      "/kayit",
+      "/teklif",
+      "/takip",
+      "/sertifika",
+      "/tedarikci",
+    ].some((p) => url.pathname === p || url.pathname.startsWith(p + "/"))
   ) {
     event.respondWith(
       fetch(request).catch(() => caches.match("/offline"))

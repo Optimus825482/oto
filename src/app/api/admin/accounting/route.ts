@@ -51,7 +51,11 @@ export async function GET() {
       },
     }),
     prisma.order.findMany({
-      where: { invoiceNo: null },
+      where: {
+        invoiceNo: null,
+        status: { not: "CANCELLED" },
+        paymentStatus: { not: "REFUNDED" },
+      },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -85,18 +89,31 @@ export async function GET() {
     }),
   ]);
 
-  // Kâr/zarar: ödemesi alınmış (emanet veya serbest) siparişler.
-const profitAgg = await prisma.order.aggregate({
-  where: { paymentStatus: { in: ["ESCROW_HELD", "RELEASED"] } },
-  _sum: {
-    customerPrice: true,
-    purchasePrice: true,
-    shippingCost: true,
-    netProfit: true,
-    refundedAmount: true,
-  },
-  _count: { _all: true },
-});
+  // Kâr/zarar: ödemesi alınmış (emanet veya serbest) ve iptal edilmemiş siparişler.
+  const [profitAgg, expenseAgg] = await Promise.all([
+    prisma.order.aggregate({
+      where: {
+        paymentStatus: { in: ["ESCROW_HELD", "RELEASED"] },
+        status: { not: "CANCELLED" },
+      },
+      _sum: {
+        customerPrice: true,
+        purchasePrice: true,
+        shippingCost: true,
+        netProfit: true,
+        refundedAmount: true,
+      },
+      _count: { _all: true },
+    }),
+    prisma.expense?.aggregate
+      ? prisma.expense.aggregate({
+          where: { status: "PAID" },
+          _sum: { amount: true },
+        })
+      : Promise.resolve({ _sum: { amount: 0 } }),
+  ]);
+  const paidExpenses = roundMoney(expenseAgg._sum.amount ?? 0);
+  const refundedTotal = roundMoney(profitAgg._sum.refundedAmount ?? 0);
 
   return NextResponse.json({
     suppliers: suppliers.map((supplier) => ({
@@ -136,8 +153,9 @@ const profitAgg = await prisma.order.aggregate({
       revenue: roundMoney(profitAgg._sum.customerPrice ?? 0),
       purchaseCost: roundMoney(profitAgg._sum.purchasePrice ?? 0),
       shippingCost: roundMoney(profitAgg._sum.shippingCost ?? 0),
-      refunded: roundMoney(profitAgg._sum.refundedAmount ?? 0),
-      netProfit: roundMoney(profitAgg._sum.netProfit ?? 0),
+      refunded: refundedTotal,
+      expenses: paidExpenses,
+      netProfit: roundMoney((profitAgg._sum.netProfit ?? 0) - refundedTotal - paidExpenses),
     },
   });
 }

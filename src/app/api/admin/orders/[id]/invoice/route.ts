@@ -2,6 +2,7 @@ import { publishChange } from "@/lib/events";
 import { NextResponse } from "next/server";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { recordAudit } from "@/lib/audit";
 import { getCompanyAdminInfo } from "@/lib/company";
 import { getIntegrationSettings } from "@/lib/settings";
 import {
@@ -9,7 +10,7 @@ import {
   EInvoiceConflictError,
   EInvoiceProviderError,
   einvoiceEnv,
-  issueInvoiceInTransaction,
+  issueInvoice,
   resolveEInvoiceProvider,
   validateSeller,
 } from "@/lib/adapters/einvoice";
@@ -35,7 +36,16 @@ export async function POST(
   if (!order) {
     return NextResponse.json({ error: "Sipariş bulunamadı." }, { status: 404 });
   }
-  if (order.invoiceNo) {
+  if (order.status === "CANCELLED" || order.paymentStatus === "REFUNDED") {
+    return NextResponse.json(
+      { error: "İptal veya iade edilmiş siparişe e-fatura kesilemez." },
+      { status: 409 }
+    );
+  }
+  const env = einvoiceEnv(await getIntegrationSettings());
+  const { provider, warning } = resolveEInvoiceProvider(env);
+
+  if (order.invoiceNo && (!order.invoiceIsSandbox || provider.isSandbox)) {
     return NextResponse.json(
       { error: `Bu siparişin faturası zaten kesilmiş: ${order.invoiceNo}` },
       { status: 409 }
@@ -66,26 +76,31 @@ export async function POST(
     return NextResponse.json({ error: buyerCheck.error }, { status: 422 });
   }
 
-  const env = einvoiceEnv(await getIntegrationSettings());
-  const { provider, warning } = resolveEInvoiceProvider(env);
-
   try {
-    const invoice = await prisma.$transaction(
-      (tx) =>
-        issueInvoiceInTransaction(tx, {
-          orderId: order.id,
-          orderNo: order.orderNo,
-          invoiceType: order.invoiceType,
-          totalAmount: order.customerPrice,
-          seller: sellerCheck.seller,
-          buyer: buyerCheck.buyer,
-          provider,
-          warning,
-          env,
-        }),
-      { maxWait: 10_000, timeout: 30_000 }
-    );
+    const invoice = await issueInvoice(prisma, {
+      orderId: order.id,
+      orderNo: order.orderNo,
+      invoiceType: order.invoiceType,
+      totalAmount: order.customerPrice,
+      seller: sellerCheck.seller,
+      buyer: buyerCheck.buyer,
+      provider,
+      warning,
+      env,
+    });
     publishChange();
+    await recordAudit({
+      actor: auth.user,
+      action: "ORDER_INVOICE_ISSUE",
+      entity: "Order",
+      entityId: order.id,
+      after: {
+        invoiceNo: invoice.invoiceNo,
+        isSandbox: invoice.isSandbox,
+        provider: invoice.provider,
+      },
+      request: _req,
+    });
     return NextResponse.json({ invoice });
   } catch (err) {
     if (err instanceof EInvoiceConflictError) {

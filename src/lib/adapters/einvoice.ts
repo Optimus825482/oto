@@ -49,6 +49,7 @@ export interface EInvoiceBuyer {
 }
 
 export interface EInvoiceDraft {
+  orderId?: string;
   invoiceNo: string;
   invoiceType: InvoiceType;
   /** e-Fatura (kayıtlı mükellef) mi, e-Arşiv mi */
@@ -457,7 +458,22 @@ export function resolveEInvoiceProvider(
 // Akış
 // ---------------------------------------------------------------------------
 
+export function istanbulIsoDate(date: Date): string {
+  const fmt = new Intl.DateTimeFormat("sv-SE", {
+    timeZone: "Europe/Istanbul",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  });
+  return `${fmt.format(date).replace(" ", "T")}+03:00`;
+}
+
 export function buildInvoiceDraft(input: {
+  orderId?: string;
   invoiceNo: string;
   invoiceType: InvoiceType;
   orderNo: string;
@@ -470,10 +486,11 @@ export function buildInvoiceDraft(input: {
 }): EInvoiceDraft {
   const amounts = computeInvoiceAmounts(input.totalAmount, input.kdvRate);
   return {
+    ...(input.orderId ? { orderId: input.orderId } : {}),
     invoiceNo: input.invoiceNo,
     invoiceType: input.invoiceType,
     profile: input.buyer.isCorporate ? "EFATURA" : "EARSIV",
-    issueDate: (input.issueDate ?? new Date()).toISOString(),
+    issueDate: istanbulIsoDate(input.issueDate ?? new Date()),
     orderNo: input.orderNo,
     currency: "TRY",
     seller: input.seller,
@@ -521,6 +538,7 @@ export async function issueInvoiceInTransaction(
   const series = invoiceSeriesFor(input.provider.isSandbox, input.env);
   const allocatedNo = await allocateInvoiceNumber(tx, series, istanbulYear(now));
   const draft = buildInvoiceDraft({
+    orderId: input.orderId,
     invoiceNo: allocatedNo,
     invoiceType: input.invoiceType,
     orderNo: input.orderNo,
@@ -534,6 +552,106 @@ export async function issueInvoiceInTransaction(
 
   const updated = await tx.order.updateMany({
     where: { id: input.orderId, invoiceNo: null },
+    data: {
+      invoiceNo,
+      invoiceIsSandbox: input.provider.isSandbox,
+      invoiceIssuedAt: now,
+      invoiceProviderRef: providerResult.providerRef,
+    },
+  });
+  if (updated.count !== 1) throw new EInvoiceConflictError();
+
+  return {
+    invoiceNo,
+    invoiceType: input.invoiceType,
+    issuedAt: draft.issueDate,
+    issuerTitle: input.seller.legalTitle,
+    issuerTaxOffice: input.seller.taxOffice,
+    issuerVkn: input.seller.taxNumber,
+    kdvRate: draft.kdvRate,
+    subtotal: draft.subtotal,
+    kdvAmount: draft.kdvAmount,
+    totalAmount: draft.totalAmount,
+    provider: input.provider.name,
+    providerRef: providerResult.providerRef,
+    isSandbox: input.provider.isSandbox,
+    status: input.provider.isSandbox ? "TASLAK" : "GONDERILDI",
+    warning: input.warning ?? null,
+  };
+}
+
+export interface EInvoiceDbClient {
+  $transaction<T>(
+    fn: (tx: IssueTx) => Promise<T>,
+    options?: { maxWait?: number; timeout?: number }
+  ): Promise<T>;
+  order: Pick<Prisma.TransactionClient["order"], "updateMany">;
+}
+
+/**
+ * E-fatura numarasını kısa bir DB transaction'ında kalıcı olarak ayırır,
+ * entegratörü transaction DIŞINDA çağırır ve ardından siparişe yazar.
+ * Böylece entegratör zaman aşımında numara geri alınıp başka siparişe verilmez.
+ */
+export async function issueInvoice(
+  db: EInvoiceDbClient,
+  input: {
+    orderId: string;
+    orderNo: string;
+    invoiceType: InvoiceType;
+    totalAmount: number;
+    seller: EInvoiceSeller;
+    buyer: EInvoiceBuyer;
+    provider: EInvoiceProvider;
+    warning?: string | null;
+    now?: Date;
+    env?: NodeJS.ProcessEnv;
+  }
+): Promise<EInvoiceResult> {
+  const now = input.now ?? new Date();
+  const series = invoiceSeriesFor(input.provider.isSandbox, input.env);
+
+  const allocatedNo = await db.$transaction(
+    async (tx) => {
+      const current = await tx.order.findUnique({
+        where: { id: input.orderId },
+        select: { invoiceNo: true, invoiceIsSandbox: true, status: true, paymentStatus: true },
+      });
+      if (!current) {
+        throw new EInvoiceConflictError();
+      }
+      if (current.invoiceNo && (!current.invoiceIsSandbox || input.provider.isSandbox)) {
+        throw new EInvoiceConflictError();
+      }
+      if (current.status === "CANCELLED" || current.paymentStatus === "REFUNDED") {
+        throw new EInvoiceConflictError("İptal veya iade edilmiş siparişe e-fatura kesilemez.");
+      }
+      return allocateInvoiceNumber(tx, series, istanbulYear(now));
+    },
+    { maxWait: 5_000, timeout: 10_000 }
+  );
+
+  const draft = buildInvoiceDraft({
+    orderId: input.orderId,
+    invoiceNo: allocatedNo,
+    invoiceType: input.invoiceType,
+    orderNo: input.orderNo,
+    totalAmount: input.totalAmount,
+    seller: input.seller,
+    buyer: input.buyer,
+    issueDate: now,
+  });
+
+  const providerResult = await input.provider.issue(draft);
+  const invoiceNo = providerResult.invoiceNo || allocatedNo;
+
+  const updated = await db.order.updateMany({
+    where: {
+      id: input.orderId,
+      ...(input.provider.isSandbox
+        ? { invoiceNo: null }
+        : { OR: [{ invoiceNo: null }, { invoiceIsSandbox: true }] }),
+    },
     data: {
       invoiceNo,
       invoiceIsSandbox: input.provider.isSandbox,

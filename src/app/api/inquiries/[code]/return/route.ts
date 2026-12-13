@@ -66,9 +66,12 @@ export async function POST(
       { status: 409 }
     );
   }
-  if (order.status !== "DELIVERED") {
+  if (order.status !== "DELIVERED" && order.status !== "SHIPPED_TO_CUSTOMER") {
     return NextResponse.json(
-      { error: "İade talebi yalnızca teslim edilmiş siparişler için açılabilir." },
+      {
+        error:
+          "İade talebi yalnızca kargoya verilmiş veya teslim edilmiş siparişler için açılabilir.",
+      },
       { status: 409 }
     );
   }

@@ -15,6 +15,7 @@ vi.mock("@/lib/db", () => ({ prisma: mockPrisma }));
 import {
   getRateLimitState,
   isRateLimited,
+  pruneRateLimitBuckets,
   registerRateLimitHit,
   resetRateLimit,
 } from "@/lib/rate-limit";
@@ -34,14 +35,16 @@ describe("DB tabanlı rate limit", () => {
   });
 
   it("pencere içinde max'a ulaşınca limitli", async () => {
+    const expiresAt = new Date(now.getTime() + 50_000);
     mockPrisma.rateLimitBucket.findUnique.mockResolvedValue({
       key: "k",
       count: 3,
       windowStart: new Date(now.getTime() - 10_000),
+      expiresAt,
     });
     const state = await getRateLimitState("k", opts, now);
     expect(state.limited).toBe(true);
-    expect(state.resetAt?.toISOString()).toBe(new Date(now.getTime() + 50_000).toISOString());
+    expect(state.resetAt?.toISOString()).toBe(expiresAt.toISOString());
   });
 
   it("pencere dolduysa limitli değil", async () => {
@@ -49,15 +52,17 @@ describe("DB tabanlı rate limit", () => {
       key: "k",
       count: 99,
       windowStart: new Date(now.getTime() - 61_000),
+      expiresAt: new Date(now.getTime() - 1_000),
     });
     expect(await isRateLimited("k", opts, now)).toBe(false);
   });
 
   it("aktif pencerede atomik artırır, yoksa yeni pencere açar", async () => {
+    const expiresAt = new Date(now.getTime() + 60_000);
     mockPrisma.rateLimitBucket.updateMany.mockResolvedValueOnce({ count: 1 });
     await registerRateLimitHit("k", opts, now);
     expect(mockPrisma.rateLimitBucket.updateMany).toHaveBeenCalledWith({
-      where: { key: "k", windowStart: { gt: new Date(now.getTime() - 60_000) } },
+      where: { key: "k", expiresAt: { gt: now } },
       data: { count: { increment: 1 } },
     });
     expect(mockPrisma.rateLimitBucket.upsert).not.toHaveBeenCalled();
@@ -66,8 +71,26 @@ describe("DB tabanlı rate limit", () => {
     await registerRateLimitHit("k", opts, now);
     expect(mockPrisma.rateLimitBucket.upsert).toHaveBeenCalledWith({
       where: { key: "k" },
-      create: { key: "k", count: 1, windowStart: now },
-      update: { count: 1, windowStart: now },
+      create: { key: "k", count: 1, windowStart: now, expiresAt },
+      update: { count: 1, windowStart: now, expiresAt },
+    });
+  });
+
+  it("temizlik yalnızca süresi dolmuş satırları siler (çağıranın penceresinden bağımsız)", async () => {
+    await pruneRateLimitBuckets(now);
+    expect(mockPrisma.rateLimitBucket.deleteMany).toHaveBeenCalledWith({
+      where: { expiresAt: { lt: now } },
+    });
+  });
+
+  it("60 sn'lik bir sayacın tetiklediği temizlik 15 dk'lık sayaçları silmez", async () => {
+    const randSpy = vi.spyOn(Math, "random").mockReturnValue(0.0);
+    mockPrisma.rateLimitBucket.updateMany.mockResolvedValueOnce({ count: 1 });
+    await registerRateLimitHit("short-60s", { max: 10, windowMs: 60_000 }, now);
+    randSpy.mockRestore();
+    await Promise.resolve();
+    expect(mockPrisma.rateLimitBucket.deleteMany).toHaveBeenCalledWith({
+      where: { expiresAt: { lt: now } },
     });
   });
 

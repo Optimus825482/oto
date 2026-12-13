@@ -14,53 +14,8 @@ import {
   Lock,
   Mail,
   ShieldCheck,
-  Sparkles,
-  UserCheck,
 } from "lucide-react";
 import { ForgotPasswordPanel } from "@/components/auth/ForgotPasswordPanel";
-
-type DemoAccount = {
-  label: string;
-  sublabel: string;
-  email: string;
-  password: string;
-  roleBadge: string;
-};
-
-const DEMO_ACCOUNTS: DemoAccount[] = [
-  {
-    label: "Admin",
-    sublabel: "Merkez Operasyon & Fiyatlandırma",
-    email: "admin@otobeyinpazari.com",
-    password: "Admin123!",
-    roleBadge: "ADMIN",
-  },
-  {
-    label: "Test Teknisyeni",
-    sublabel: "Tezgâh & CAN-Bus Test Lab",
-    email: "lab@otobeyinpazari.com",
-    password: "Lab123!",
-    roleBadge: "TECHNICIAN",
-  },
-  {
-    label: "Tedarikçi #1 — Ankara Ostim",
-    sublabel: "Ostim Oto Elektronik A.Ş.",
-    email: "tedarikci1@otobeyinpazari.com",
-    password: "Tedarik123!",
-    roleBadge: "SUPPLIER",
-  },
-  {
-    label: "Tedarikçi #2 — İstanbul İkitelli",
-    sublabel: "İkitelli Beyin Merkezi",
-    email: "tedarikci2@otobeyinpazari.com",
-    password: "Tedarik123!",
-    roleBadge: "SUPPLIER",
-  },
-];
-
-const SHOW_DEMO_ACCOUNTS =
-  process.env.NEXT_PUBLIC_SHOW_DEMO_ACCOUNTS === "true" ||
-  process.env.NODE_ENV !== "production";
 
 export default function GirisPage() {
   const router = useRouter();
@@ -69,15 +24,7 @@ export default function GirisPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selectedDemo, setSelectedDemo] = useState<string | null>(null);
   const [showForgot, setShowForgot] = useState(false);
-
-  function fillDemoCredentials(account: DemoAccount) {
-    setEmail(account.email);
-    setPassword(account.password);
-    setSelectedDemo(account.email);
-    setError(null);
-  }
 
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -110,7 +57,9 @@ export default function GirisPage() {
             ? new URLSearchParams(window.location.search).get("next")
             : null;
         router.push(
-          next && next.startsWith("/") && !next.startsWith("//") ? next : "/hesabim",
+          next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")
+            ? next
+            : "/hesabim",
         );
       }
       router.refresh();
@@ -162,13 +111,9 @@ export default function GirisPage() {
 
       {/* Ana İçerik */}
       <main className="flex-1 flex items-center justify-center px-4 py-8 sm:py-12">
-        <div className="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Sol: Giriş Formu */}
-          <section
-            className={`bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden ${
-              SHOW_DEMO_ACCOUNTS ? "lg:col-span-7" : "lg:col-span-12"
-            }`}
-          >
+        <div className="w-full max-w-md mx-auto">
+          {/* Giriş Formu */}
+          <section className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
             <div className="bg-navy-900 px-6 py-5 text-white">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-3">
@@ -262,7 +207,7 @@ export default function GirisPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm py-3 px-4 shadow-sm transition-colors cursor-pointer"
+                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 disabled:cursor-not-allowed text-white font-semibold text-sm py-3 px-4 shadow-sm transition-[background-color,transform] duration-150 active:scale-[0.97] cursor-pointer"
               >
                 {loading ? (
                   <>
@@ -312,49 +257,6 @@ export default function GirisPage() {
             </form>
             )}
           </section>
-
-          {/* Sağ: Hızlı Demo Girişi Paneli — yalnızca demo modunda */}
-          {SHOW_DEMO_ACCOUNTS && (
-            <details className="lg:col-span-5 bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
-              <summary className="cursor-pointer select-none text-sm font-bold text-navy-900">Demo hesaplarıyla dene</summary>
-              <div className="space-y-2.5">
-                {DEMO_ACCOUNTS.map((account) => {
-                  const isSelected = selectedDemo === account.email;
-                  return (
-                    <button
-                      key={account.email}
-                      type="button"
-                      onClick={() => fillDemoCredentials(account)}
-                      className={`w-full text-left rounded-xl border p-3.5 transition-colors cursor-pointer ${
-                        isSelected
-                          ? "border-orange-500 bg-orange-50/70 ring-1 ring-orange-500/30"
-                          : "border-slate-200 hover:border-navy-700/40 hover:bg-slate-50"
-                      }`}
-                    >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="text-sm font-semibold text-navy-900 flex items-center gap-1.5">
-                          <UserCheck className="w-4 h-4 text-orange-500 shrink-0" />
-                          <span>{account.label}</span>
-                        </span>
-                        <span className="inline-flex items-center rounded-md bg-navy-900/5 px-2 py-0.5 text-[10px] font-bold tracking-wide text-navy-900">
-                          {account.roleBadge}
-                        </span>
-                      </div>
-                      <p className="text-xs text-slate-600 mt-1">
-                        {account.sublabel}
-                      </p>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] font-mono text-slate-500">
-                        <span>{account.email}</span>
-                        <span className="text-slate-300">/</span>
-                        <span>{account.password}</span>
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
-
-            </details>
-          )}
         </div>
       </main>
     </div>

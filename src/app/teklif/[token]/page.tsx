@@ -201,7 +201,7 @@ export default function OfferPaymentPage() {
       : 0;
   const finalPayableAmount =
     offer?.customerOfferPrice != null
-      ? Math.max(500, basePrice + activeVinFee - activeCoreDiscount)
+      ? Math.max(0, basePrice + activeVinFee - activeCoreDiscount)
       : 0;
 
   if (paying) {
@@ -510,6 +510,20 @@ export default function OfferPaymentPage() {
                 </div>
               )}
 
+              {returnStatus === "inceleniyor" && !payError ? (
+                <div
+                  role="status"
+                  className="bg-white rounded-2xl border border-amber-200 p-6 shadow-sm text-amber-950 space-y-2"
+                >
+                  <p className="text-sm font-bold">
+                    Ödemeniz alındı, siparişiniz inceleniyor.
+                  </p>
+                  <p className="text-xs leading-relaxed text-amber-900">
+                    Tekrar ödeme yapmanıza gerek yoktur. Ekibimiz işleminizi kısa
+                    süre içinde tamamlayarak SMS ile bilgi verecektir.
+                  </p>
+                </div>
+              ) : (
               <form
                 onSubmit={handleSubmitPayment}
                 className="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-7 space-y-6"
@@ -526,11 +540,9 @@ export default function OfferPaymentPage() {
                 </div>
               </div>
 
-              {(returnStatus === "basarisiz" || returnStatus === "inceleniyor") && !payError && (
+              {returnStatus === "basarisiz" && !payError && (
                 <p role="status" className="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-sm">
-                  {returnStatus === "basarisiz"
-                    ? "Ödeme tamamlanamadı. Tekrar deneyebilirsiniz."
-                    : "Ödemeniz doğrulanıyor. Tekrar ödeme yapmadan önce bizi arayın."}
+                  Ödeme tamamlanamadı. Tekrar deneyebilirsiniz.
                 </p>
               )}
 
@@ -798,6 +810,7 @@ export default function OfferPaymentPage() {
                 )}
               </button>
             </form>
+            )}
             </div>
           </div>
         )}

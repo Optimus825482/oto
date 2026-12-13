@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { AlertCircle, CheckCircle2, Loader2, Send } from "lucide-react";
 
 const inputClass =
@@ -146,10 +147,21 @@ export function B2bApplicationForm() {
         <textarea className={`${inputClass} min-h-24`} value={form.note} onChange={(e) => set("note")(e.target.value)} maxLength={2000} />
       </label>
 
+      <p className="text-xs text-slate-600 leading-relaxed">
+        Başvurunuzu göndererek{" "}
+        <Link
+          href="/kvkk"
+          className="font-semibold text-navy-900 underline underline-offset-2 hover:text-orange-600"
+        >
+          KVKK Aydınlatma Metni
+        </Link>
+        &rsquo;ni okuduğunuzu kabul etmiş olursunuz.
+      </p>
+
       <button
         type="submit"
         disabled={submitting}
-        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-700 disabled:opacity-60 cursor-pointer"
+        className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-orange-600 px-5 py-3 text-sm font-semibold text-white hover:bg-orange-700 transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-60 cursor-pointer"
       >
         {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
         Başvuruyu Gönder

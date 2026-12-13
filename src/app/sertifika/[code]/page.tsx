@@ -17,7 +17,7 @@ import { Header } from "@/components/storefront/Header";
 
 interface CertificateData {
   serialNo: string;
-  hologramSealCode: string;
+  hologramSealCode?: string;
   physicalCheckOk: boolean;
   pinCheckOk: boolean;
   canObdCheckOk: boolean;
@@ -224,7 +224,7 @@ export default function CertificatePage() {
                     </div>
                     <div className="font-mono text-xs font-bold text-orange-600 mt-0.5 flex items-center gap-1">
                       <Lock className="w-3 h-3" />
-                      <span>Mühür: {cert.hologramSealCode}</span>
+                      <span>Mühür: Fiziksel Mühür Doğrulandı</span>
                     </div>
                   </div>
                 </div>

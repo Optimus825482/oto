@@ -34,17 +34,27 @@ export async function POST(
     return NextResponse.json({ error: "Sipariş bulunamadı." }, { status: 404 });
   }
 
-  if (order.testLabRecord?.result !== "PASS") {
-    return NextResponse.json(
-      { error: "Test Lab onayı (PASS) olmadan müşteriye kargo çıkışı yapılamaz." },
-      { status: 400 }
-    );
-  }
-
   if (order.status === "SHIPPED_TO_CUSTOMER" && order.outboundTrackingNo) {
     return NextResponse.json(
       { error: `Bu sipariş zaten kargoya verildi (Takip No: ${order.outboundTrackingNo}).` },
       { status: 409 }
+    );
+  }
+
+  if (order.status !== "TEST_PASSED" || order.paymentStatus === "REFUNDED") {
+    return NextResponse.json(
+      {
+        error:
+          "Yalnızca Test Lab onayı (PASS) tamamlanmış ve iptal edilmemiş siparişler kargolanabilir.",
+      },
+      { status: 409 }
+    );
+  }
+
+  if (order.testLabRecord?.result !== "PASS") {
+    return NextResponse.json(
+      { error: "Test Lab onayı (PASS) olmadan müşteriye kargo çıkışı yapılamaz." },
+      { status: 400 }
     );
   }
 
@@ -56,13 +66,25 @@ export async function POST(
     );
   }
 
+  const cargoRef = createReferenceCode("OUTBOUND_TO_CUSTOMER");
+  const locked = await prisma.order.updateMany({
+    where: { id: order.id, status: "TEST_PASSED", outboundCargoCode: null },
+    data: { outboundCargoCode: cargoRef },
+  });
+  if (locked.count === 0) {
+    return NextResponse.json(
+      { error: "Bu sipariş için kargo çıkışı zaten başlatılmış veya tamamlanmış." },
+      { status: 409 }
+    );
+  }
+
   const company = await getCompanyInfo();
   let cargoLabel: CargoShipment;
   try {
     cargoLabel = await provider.createShipment({
       direction: "OUTBOUND_TO_CUSTOMER",
       orderNo: order.orderNo,
-      referenceCode: order.outboundCargoCode || createReferenceCode("OUTBOUND_TO_CUSTOMER"),
+      referenceCode: cargoRef,
       sender: {
         name: company.companyName,
         phone: company.companyPhone,
@@ -75,6 +97,12 @@ export async function POST(
       },
     });
   } catch (err) {
+    await prisma.order
+      .updateMany({
+        where: { id: order.id, status: "TEST_PASSED", outboundCargoCode: cargoRef },
+        data: { outboundCargoCode: null },
+      })
+      .catch(() => undefined);
     if (err instanceof CargoProviderError) {
       return NextResponse.json({ error: err.message }, { status: 502 });
     }

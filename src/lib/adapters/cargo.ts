@@ -274,7 +274,11 @@ export function createYurticiProvider(options: {
       };
       const body = `<ship:createShipment xmlns:ship="http://yurticikargo.com.tr/ShippingOrderDispatcherServices">${auth}<ShippingOrderVO><cargoKey>${xmlEscape(
         input.referenceCode
-      )}</cargoKey><invoiceKey>${xmlEscape(input.orderNo)}</invoiceKey><receiverCustName>${xmlEscape(
+      )}</cargoKey><invoiceKey>${xmlEscape(input.orderNo)}</invoiceKey><senderCustName>${xmlEscape(
+        input.sender.name
+      )}</senderCustName><senderAddress>${xmlEscape(input.sender.address)}</senderAddress><senderPhone1>${xmlEscape(
+        input.sender.phone
+      )}</senderPhone1><receiverCustName>${xmlEscape(
         input.receiver.name
       )}</receiverCustName><receiverAddress>${xmlEscape(input.receiver.address)}</receiverAddress><cityName>${xmlEscape(
         receiverLoc.city
@@ -285,9 +289,9 @@ export function createYurticiProvider(options: {
       }</ShippingOrderVO></ship:createShipment>`;
       const xml = await postSoap(fetchImpl, url, "createShipment", body, carrier);
       const outFlag = xmlTag(xml, "outFlag");
-      if (outFlag !== null && outFlag !== "0") {
+      if (outFlag === null || outFlag !== "0") {
         throw new CargoProviderError(
-          `Yurtiçi gönderiyi reddetti: ${xmlTag(xml, "errMessage") ?? xmlTag(xml, "outResult") ?? outFlag}`
+          `Yurtiçi gönderiyi reddetti: ${xmlTag(xml, "errMessage") ?? xmlTag(xml, "outResult") ?? (outFlag ?? "yanıt ayrıştırılamadı")}`
         );
       }
       // Yurtiçi'de sorgu anahtarı cargoKey'dir; fiziksel kabulden sonra docId/takip no atanır.
@@ -377,7 +381,9 @@ export function createArasProvider(options: {
         input.orderNo
       )}</TradingWaybillNumber><InvoiceNumber>${xmlEscape(input.orderNo)}</InvoiceNumber><IntegrationCode>${xmlEscape(
         input.referenceCode
-      )}</IntegrationCode><ReceiverName>${xmlEscape(input.receiver.name)}</ReceiverName><ReceiverAddress>${xmlEscape(
+      )}</IntegrationCode><SenderName>${xmlEscape(input.sender.name)}</SenderName><SenderAddress>${xmlEscape(
+        input.sender.address
+      )}</SenderAddress><SenderPhone1>${xmlEscape(input.sender.phone)}</SenderPhone1><ReceiverName>${xmlEscape(input.receiver.name)}</ReceiverName><ReceiverAddress>${xmlEscape(
         input.receiver.address
       )}</ReceiverAddress><ReceiverPhone1>${xmlEscape(input.receiver.phone)}</ReceiverPhone1><ReceiverCityName>${xmlEscape(
         loc.city
@@ -386,9 +392,9 @@ export function createArasProvider(options: {
       }</PieceCount></Order></orderInfo><userName>${user}</userName><password>${pass}</password></SetOrder>`;
       const xml = await postSoap(fetchImpl, url, `${ns}SetOrder`, body, carrier);
       const resultCode = xmlTag(xml, "ResultCode");
-      if (resultCode !== null && resultCode !== "0") {
+      if (resultCode === null || resultCode !== "0") {
         throw new CargoProviderError(
-          `Aras gönderiyi reddetti: ${xmlTag(xml, "ResultMessage") ?? resultCode}`
+          `Aras gönderiyi reddetti: ${xmlTag(xml, "ResultMessage") ?? (resultCode ?? "yanıt ayrıştırılamadı")}`
         );
       }
       return {

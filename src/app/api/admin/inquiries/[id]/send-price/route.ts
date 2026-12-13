@@ -10,7 +10,7 @@ import { sendNotification } from "@/lib/adapters/notifications";
 import { formatTRY } from "@/types/domain";
 import { getCompanyInfo } from "@/lib/company";
 import { findStockByCodes } from "@/lib/stock";
-import { paymentLinkExpiresAt } from "@/lib/checkout";
+import { paymentLinkExpiresAt, isPaymentLinkExpired } from "@/lib/checkout";
 
 const schema = z.object({
   price: z.coerce
@@ -51,11 +51,14 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     return NextResponse.json({ error: "Bu talep siparişe dönüşmüş." }, { status: 409 });
   }
 
+  const isExpiredOffer =
+    inquiry.status === "OFFER_SENT" && isPaymentLinkExpired(inquiry);
   if (
     inquiry.status &&
     inquiry.status !== "NEW" &&
     inquiry.status !== "BROADCASTED" &&
-    inquiry.status !== "QUOTES_RECEIVED"
+    inquiry.status !== "QUOTES_RECEIVED" &&
+    !isExpiredOffer
   ) {
     return NextResponse.json(
       {

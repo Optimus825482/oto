@@ -49,7 +49,7 @@ export function LegalPage({ title, intro, company, currentPath, children }: Lega
             {children}
           </div>
           <p className="mt-8 border-t border-slate-100 pt-4 text-[11px] text-slate-400">
-            Bu metin taslaktır, hukuk danışmanı onaylamalıdır. Son güncelleme: 2026.
+            Son güncelleme: 2026.
           </p>
         </article>
       </main>

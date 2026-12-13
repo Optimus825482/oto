@@ -51,6 +51,20 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
   });
   if (!inquiry) return fail("Teklif bulunamadı veya süresi dolmuş.", 404);
   if (inquiry.order) return fail("Bu teklif için ödeme zaten alınmıştır.", 409);
+  const openPayment = await prisma.payment.findFirst?.({
+    where: {
+      inquiryId: inquiry.id,
+      status: "PENDING",
+      expiresAt: { gt: new Date() },
+    },
+    select: { id: true },
+  });
+  if (openPayment) {
+    return fail(
+      "Bu teklif için devam eden bir ödeme oturumu var. Lütfen mevcut ödeme sayfasını tamamlayın veya birkaç dakika sonra tekrar deneyin.",
+      409
+    );
+  }
   if (!inquiry.paymentExpiresAt) {
     inquiry.paymentExpiresAt = await ensurePaymentLinkExpiry(inquiry);
   }
@@ -80,8 +94,29 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
   const settings = await getSystemSettings();
   const vin = settings.enableVinProgramming && parsed.data.vinProgrammingRequested;
   const core = settings.enableCoreExchange && parsed.data.coreExchangeRequested;
-  const vinFee = vin ? settings.vinProgrammingFee : 0;
-  const coreDiscount = core ? settings.coreDepositAmount : 0;
+  const vinFee = vin
+    ? (inquiry.vinProgrammingFee ?? settings.vinProgrammingFee)
+    : 0;
+  const coreDiscount = core
+    ? (inquiry.coreExchangeDeposit ?? settings.coreDepositAmount)
+    : 0;
+
+  if (parsed.data.invoiceType === "CORPORATE") {
+    const tax = (parsed.data.taxInfo ?? {}) as Record<string, unknown>;
+    const companyTitle = typeof tax.companyTitle === "string" ? tax.companyTitle.trim() : "";
+    const taxNumber = typeof tax.taxNumber === "string" ? tax.taxNumber.replace(/\D/g, "") : "";
+    const taxOffice = typeof tax.taxOffice === "string" ? tax.taxOffice.trim() : "";
+    if (companyTitle.length < 2) {
+      return fail("Kurumsal fatura için şirket ünvanı zorunludur.", 400);
+    }
+    if (taxNumber.length !== 10 && taxNumber.length !== 11) {
+      return fail("Kurumsal fatura için VKN (10 hane) veya TCKN (11 hane) zorunludur.", 400);
+    }
+    if (taxOffice.length < 2) {
+      return fail("Kurumsal fatura için vergi dairesi zorunludur.", 400);
+    }
+  }
+
   const amount = roundMoney(inquiry.customerOfferPrice + vinFee - coreDiscount);
   if (amount <= 0) {
     return fail("Ödenecek tutar sıfırdan büyük olmalıdır. Lütfen bizimle iletişime geçin.", 400);
@@ -96,10 +131,16 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
     );
   }
 
+  const addressWithCity = parsed.data.deliveryAddress
+    .toLocaleLowerCase("tr-TR")
+    .includes(parsed.data.city.toLocaleLowerCase("tr-TR"))
+    ? parsed.data.deliveryAddress
+    : `${parsed.data.deliveryAddress} (${parsed.data.city})`;
+
   const details: CheckoutDetails = {
     supplierId,
     purchasePrice,
-    deliveryAddress: parsed.data.deliveryAddress,
+    deliveryAddress: addressWithCity,
     invoiceType: parsed.data.invoiceType,
     taxInfo: parsed.data.taxInfo,
     coreExchangeRequested: core,
@@ -107,6 +148,14 @@ export async function POST(req: Request, context: { params: Promise<{ token: str
     vinProgrammingRequested: vin,
     vinProgrammingFee: vinFee,
   };
+
+  await prisma.inquiry.update({
+    where: { id: inquiry.id },
+    data: {
+      customerName: parsed.data.fullName,
+      customerEmail: parsed.data.email,
+    },
+  });
 
   const provider = getPaymentProvider();
   const paymentId = `PAY-${crypto.randomBytes(8).toString("hex")}`;

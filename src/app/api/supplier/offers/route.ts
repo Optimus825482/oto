@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { saveImagesFromDataUrls } from "@/lib/images";
+import { maskContactInfo } from "@/lib/supplier-utils";
 
 const createOfferSchema = z.object({
   inquiryId: z.string().trim().min(1, "Talep ID zorunludur."),
@@ -21,8 +22,17 @@ const createOfferSchema = z.object({
   conditionNote: z
     .string()
     .trim()
-    .min(3, "Durum notu en az 3 karakter olmalıdır."),
-  photoUrl: z.string().trim().optional(),
+    .min(3, "Durum notu en az 3 karakter olmalıdır.")
+    .max(500, "Durum notu en fazla 500 karakter olabilir."),
+  photoUrl: z
+    .string()
+    .trim()
+    .refine((v) => !v || v.startsWith("/uploads/"), "Geçersiz görsel yolu.")
+    .optional(),
+  existingPhotoUrls: z
+    .array(z.string().trim().startsWith("/uploads/"))
+    .max(3, "En fazla 3 görsel seçebilirsiniz.")
+    .optional(),
   photoDataUrls: z
     .array(z.string())
     .max(3, "En fazla 3 görsel yükleyebilirsiniz.")
@@ -81,8 +91,10 @@ export async function POST(request: Request) {
     shippingDays,
     conditionNote,
     photoUrl,
+    existingPhotoUrls,
     photoDataUrls,
   } = parsed.data;
+  const safeConditionNote = maskContactInfo(conditionNote) ?? conditionNote;
 
   const inquiry = await prisma.inquiry.findUnique({
     where: { id: inquiryId },
@@ -120,6 +132,11 @@ export async function POST(request: Request) {
     }
   }
 
+  const keptPhotos = existingPhotoUrls ?? [];
+  const mergedPhotos = [...keptPhotos, ...savedPhotos].slice(0, 3);
+  const hasPhotoUpdate =
+    existingPhotoUrls !== undefined || savedPhotos.length > 0;
+
   const offer = await prisma.supplierOffer.upsert({
     where: {
       inquiryId_supplierId: {
@@ -132,17 +149,22 @@ export async function POST(request: Request) {
       supplierId,
       purchasePrice,
       shippingDays,
-      conditionNote,
-      photoUrl: savedPhotos[0] ?? photoUrl ?? null,
-      photoUrls: savedPhotos,
+      conditionNote: safeConditionNote,
+      photoUrl: mergedPhotos[0] ?? (photoUrl || null),
+      photoUrls: mergedPhotos,
     },
     update: {
       purchasePrice,
       shippingDays,
-      conditionNote,
-      // Yeni görsel yüklendiyse eskilerin yerine geçer; yüklenmediyse korunur.
-      photoUrl: savedPhotos[0] ?? photoUrl ?? null,
-      ...(savedPhotos.length > 0 ? { photoUrls: savedPhotos } : {}),
+      conditionNote: safeConditionNote,
+      ...(hasPhotoUpdate
+        ? {
+            photoUrl: mergedPhotos[0] ?? null,
+            photoUrls: mergedPhotos,
+          }
+        : photoUrl !== undefined
+        ? { photoUrl: photoUrl || null }
+        : {}),
     },
   });
 

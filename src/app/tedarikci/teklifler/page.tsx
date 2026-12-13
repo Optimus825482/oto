@@ -276,8 +276,7 @@ export default function TedarikciTekliflerPage() {
             const meta = STATUS_META[offer.status];
             const StatusIcon = meta.icon;
             const order = offer.inquiry.order;
-            const showShip =
-              order?.status === "PAID" && !order.inboundCargoCode;
+            const showShip = order?.status === "PAID";
             const isHiddenForPrint =
               printingOrderId !== null && printingOrderId !== order?.id;
 
@@ -416,7 +415,7 @@ export default function TedarikciTekliflerPage() {
                 )}
 
                 {/* Sevk etiketi */}
-                {order?.inboundCargoCode && (
+                {order && order.status !== "PAID" && order.inboundCargoCode && (
                   <div className="rounded-xl border-2 border-dashed border-navy-900/30 bg-slate-50 p-4 sm:p-5 space-y-4">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 pb-3">
                       <div className="flex items-center gap-2.5">

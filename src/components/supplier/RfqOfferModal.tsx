@@ -160,6 +160,8 @@ export default function RfqOfferModal({
     setError(null);
 
     try {
+      const existingPhotoUrls = photoPreviews.filter((p) => p.startsWith("/uploads/"));
+      const newPhotoDataUrls = photoPreviews.filter((p) => p.startsWith("data:"));
       const res = await fetch("/api/supplier/offers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -168,8 +170,9 @@ export default function RfqOfferModal({
           purchasePrice: numericPrice,
           shippingDays,
           conditionNote: conditionNote.trim(),
+          existingPhotoUrls,
           photoDataUrls:
-            photoPreviews.length > 0 ? photoPreviews : undefined,
+            newPhotoDataUrls.length > 0 ? newPhotoDataUrls : undefined,
         }),
       });
 

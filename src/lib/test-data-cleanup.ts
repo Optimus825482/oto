@@ -78,6 +78,14 @@ export async function getCleanupPreview(): Promise<CleanupPreview> {
 }
 
 export async function runCleanup(keys: CleanupKey[]): Promise<Record<string, number>> {
+  if (
+    process.env.NODE_ENV === "production" &&
+    process.env.ALLOW_PROD_CLEANUP !== "true"
+  ) {
+    throw new Error(
+      "Test verisi temizleme production ortamında güvenlik kilidi nedeniyle kapalıdır."
+    );
+  }
   const sel = new Set(keys);
   const deleted: Record<string, number> = {};
 

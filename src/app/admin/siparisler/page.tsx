@@ -171,6 +171,43 @@ export default function AdminOrdersPage() {
     }
   }
 
+  async function handleMarkDelivered(order: AdminOrderRow) {
+    if (
+      !window.confirm(
+        `${order.orderNo} siparişini teslim edildi olarak işaretlemek istiyor musunuz?`
+      )
+    ) {
+      return;
+    }
+    setBusyId(order.id);
+    setFeedback(null);
+    try {
+      const res = await fetch(`/api/admin/orders/${order.id}/deliver`, {
+        method: "POST",
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setFeedback({
+          type: "error",
+          text: data.error || "Teslim edildi işlemi tamamlanamadı.",
+        });
+        return;
+      }
+      setFeedback({
+        type: "success",
+        text: `${order.orderNo} teslim edildi olarak işaretlendi.`,
+      });
+      await loadOrders();
+    } catch {
+      setFeedback({
+        type: "error",
+        text: "Teslim işlemi sırasında bağlantı hatası oluştu.",
+      });
+    } finally {
+      setBusyId(null);
+    }
+  }
+
   async function handleRefund(order: AdminOrderRow) {
     if (
       !window.confirm(
@@ -463,6 +500,17 @@ export default function AdminOrdersPage() {
                               <span>Tek Tip Kargo Çıkışı Yap</span>
                             </button>
                           )}
+                          {order.status === "SHIPPED_TO_CUSTOMER" && (
+                            <button
+                              type="button"
+                              disabled={isBusy}
+                              onClick={() => handleMarkDelivered(order)}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50 cursor-pointer"
+                            >
+                              <PackageCheck className="w-3.5 h-3.5" />
+                              <span>Teslim Edildi</span>
+                            </button>
+                          )}
                           {order.status === "RETURN_REQUESTED" &&
                             order.paymentStatus !== "REFUNDED" && (
                               <button
@@ -588,6 +636,17 @@ export default function AdminOrdersPage() {
                     >
                       <Truck className="w-3.5 h-3.5" />
                       <span>Tek Tip Kargo Çıkışı Yap</span>
+                    </button>
+                  )}
+                  {order.status === "SHIPPED_TO_CUSTOMER" && (
+                    <button
+                      type="button"
+                      disabled={isBusy}
+                      onClick={() => handleMarkDelivered(order)}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-[background-color,transform] duration-150 active:scale-[0.97] disabled:opacity-50"
+                    >
+                      <PackageCheck className="w-3.5 h-3.5" />
+                      <span>Teslim Edildi</span>
                     </button>
                   )}
                   {order.status === "RETURN_REQUESTED" &&

@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Inter, Plus_Jakarta_Sans } from "next/font/google";
-import Script from "next/script";
 import { cache } from "react";
 import { headers } from "next/headers";
 import { ComingSoon } from "@/components/storefront/ComingSoon";
@@ -12,6 +11,7 @@ import {
 } from "@/lib/maintenance";
 import { getSiteContent } from "@/lib/site-content";
 import { AnalyticsTracker } from "@/components/analytics/AnalyticsTracker";
+import { ConsentAnalytics } from "@/components/analytics/ConsentAnalytics";
 import { PwaProvider } from "@/components/pwa/PwaProvider";
 import { ChunkReloadGuard } from "@/components/pwa/ChunkReloadGuard";
 import { BrandSplash } from "@/components/ui/BrandSplash";
@@ -159,31 +159,6 @@ export default async function RootLayout({
         suppressHydrationWarning
         className="min-h-dvh bg-slate-50 text-slate-900 antialiased"
       >
-        {hasGa && (
-          <>
-            <Script
-              id="ga4-src"
-              src={`https://www.googletagmanager.com/gtag/js?id=${gaMeasurementId}`}
-              strategy="afterInteractive"
-            />
-            <Script
-              id="ga4-init"
-              strategy="afterInteractive"
-              dangerouslySetInnerHTML={{
-                __html: `window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments);}gtag('js',new Date());gtag('config','${gaMeasurementId}');`,
-              }}
-            />
-          </>
-        )}
-        {hasClarity && (
-          <Script
-            id="ms-clarity"
-            strategy="afterInteractive"
-            dangerouslySetInnerHTML={{
-              __html: `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window,document,"clarity","script","${clarityProjectId}");`,
-            }}
-          />
-        )}
         <ChunkReloadGuard />
         <PwaProvider>
           <BrandSplash />
@@ -193,6 +168,10 @@ export default async function RootLayout({
             children
           )}
         </PwaProvider>
+        <ConsentAnalytics
+          gaMeasurementId={hasGa ? gaMeasurementId : undefined}
+          clarityProjectId={hasClarity ? clarityProjectId : undefined}
+        />
         <AnalyticsTracker />
       </body>
     </html>

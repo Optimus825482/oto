@@ -54,7 +54,7 @@ export function ServiceAnnouncements({ settings }: ServiceAnnouncementsProps) {
                     <Repeat className="w-5 h-5 text-orange-400" />
                   </div>
                   <span className="inline-flex items-center rounded-full border border-orange-200 bg-orange-50 px-2.5 py-1 text-[11px] font-bold text-orange-800 tabular-nums">
-                    {formatTRY(settings.coreDepositAmount)} depozito
+                    -{formatTRY(settings.coreDepositAmount)} indirim
                   </span>
                 </div>
                 <h3 className="mt-4 text-lg font-bold text-navy-950">
@@ -62,12 +62,12 @@ export function ServiceAnnouncements({ settings }: ServiceAnnouncementsProps) {
                 </h3>
                 <p className="mt-1 text-sm text-slate-600 leading-relaxed">
                   {settings.coreExchangeDescription ||
-                    "Arızalı eski beyninizi kargoyla gönderin; depozito siparişte tahsil edilir, yeni beyin tesliminde iade edilir."}
+                    "Arızalı eski beyninizi kargoyla gönderin; eski beyin iade indirimi sipariş tutarından anında düşülür."}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-slate-200/80">
                 <p className="text-[11px] font-semibold text-slate-500">
-                  Depozito teslimde iade edilir
+                  İade kodu ile 14 gün içinde gönderim
                 </p>
                 <Link
                   href="/#talep"

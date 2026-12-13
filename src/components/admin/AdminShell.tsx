@@ -168,6 +168,20 @@ const NAV_GROUPS: {
   },
 ];
 
+const TECHNICIAN_ALLOWED_HREFS = new Set([
+  "/admin/siparisler",
+  "/admin/test-lab",
+  "/admin/arsiv",
+]);
+
+function filterGroupsForRole(role?: string) {
+  if (role !== "TECHNICIAN") return NAV_GROUPS;
+  return NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((item) => TECHNICIAN_ALLOWED_HREFS.has(item.href)),
+  })).filter((g) => g.items.length > 0);
+}
+
 const NAV_LINK =
   "inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold text-slate-300 transition-colors hover:bg-white/10 hover:text-white";
 
@@ -374,7 +388,7 @@ export default function AdminShell({
           aria-label="Admin modülleri"
           className="relative mx-auto hidden max-w-[1440px] flex-wrap items-center gap-1 border-t border-white/5 px-4 py-1.5 sm:px-6 lg:flex"
         >
-          {NAV_GROUPS.map((group) => {
+          {filterGroupsForRole(user?.role).map((group) => {
             const active = isGroupActive(group.items);
 
             if (group.items.length === 1) {
@@ -454,7 +468,7 @@ export default function AdminShell({
               style={{ "--menu-left": `${menuLeft}px` } as React.CSSProperties}
               className="absolute left-0 right-0 top-full z-50 mt-1 rounded-xl border border-slate-200 bg-white p-1.5 shadow-xl sm:left-[var(--menu-left,1rem)] sm:right-auto sm:w-72"
             >
-              {(NAV_GROUPS.find((group) => group.label === openGroup)?.items ?? []).map(
+              {(filterGroupsForRole(user?.role).find((group) => group.label === openGroup)?.items ?? []).map(
                 (item) => {
                   const Icon = item.icon;
                   const itemActive = isActiveLink(item.href, item.exact);
@@ -503,7 +517,7 @@ export default function AdminShell({
       >
         <div className="flex flex-col gap-5">
           <nav aria-label="Admin modülleri" className="flex flex-col gap-4">
-            {NAV_GROUPS.map((group) => (
+            {filterGroupsForRole(user?.role).map((group) => (
               <div key={group.label}>
                 <p className="px-1 pb-1.5 text-[10px] font-bold uppercase tracking-widest text-slate-400">
                   {group.label}

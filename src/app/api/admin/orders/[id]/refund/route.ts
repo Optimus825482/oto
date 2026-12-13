@@ -2,12 +2,14 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { refundOrder } from "@/lib/checkout";
+import { recordAudit } from "@/lib/audit";
 
 const refundSchema = z
   .object({
     /** Boş bırakılırsa kalan tutarın tamamı iade edilir. */
     amount: z.number().finite().positive("İade tutarı sıfırdan büyük olmalıdır.").optional(),
     reason: z.string().trim().max(500).optional(),
+    refundReasonType: z.enum(["DEFECT", "WITHDRAWAL"]).optional(),
   })
   .strict();
 
@@ -47,6 +49,7 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
     const result = await refundOrder(id, {
       amount: parsed.data.amount,
       reason: parsed.data.reason,
+      refundReasonType: parsed.data.refundReasonType,
       actorId,
       ip: req.headers.get("x-forwarded-for")?.split(",")[0].trim() || undefined,
     });
@@ -54,6 +57,19 @@ export async function POST(req: Request, context: { params: Promise<{ id: string
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
     const { ok, ...rest } = result;
+    await recordAudit({
+      actor: auth.user,
+      action: "ORDER_REFUND",
+      entity: "Order",
+      entityId: id,
+      after: {
+        refundId: rest.refundId,
+        refundAmount: rest.refundAmount,
+        fullyRefunded: rest.fullyRefunded,
+        supplierDeduction: rest.supplierDeduction,
+      },
+      request: req,
+    });
     return NextResponse.json({ ok, ...rest });
   } catch (err) {
     console.error("Refund failed:", err);

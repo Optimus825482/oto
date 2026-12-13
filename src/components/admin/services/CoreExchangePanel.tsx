@@ -119,7 +119,12 @@ export function CoreExchangePanel() {
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify({
+          enableCoreExchange: settings.enableCoreExchange,
+          coreDepositAmount: settings.coreDepositAmount,
+          coreExchangeDescription: settings.coreExchangeDescription,
+          coreExchangeAskInInquiry: settings.coreExchangeAskInInquiry,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

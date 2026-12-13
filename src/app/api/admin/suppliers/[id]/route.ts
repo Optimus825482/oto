@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { hashPassword, requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { recordAudit } from "@/lib/audit";
 
 const updateSupplierSchema = z.object({
   companyName: z
@@ -28,8 +29,16 @@ const updateSupplierSchema = z.object({
   city: z.string().trim().min(2, "Şehir en az 2 karakter olmalıdır.").optional(),
   district: z.string().trim().optional(),
   taxNumber: z.string().trim().optional(),
-  iban: z.string().trim().optional(),
+  iban: z
+    .string()
+    .trim()
+    .refine(
+      (v) => !v || /^TR\d{24}$/.test(v.replace(/\s+/g, "").toUpperCase()),
+      "Geçersiz IBAN formatı (TR + 24 rakam olmalıdır)."
+    )
+    .optional(),
   isApproved: z.boolean().optional(),
+  isActive: z.boolean().optional(),
   password: z
     .union([z.string().min(8, "Şifre en az 8 karakter olmalıdır."), z.literal("")])
     .optional(),
@@ -101,6 +110,7 @@ export async function PATCH(
       ? await hashPassword(data.password)
       : undefined;
 
+  const shouldRevokeSessions = Boolean(passwordHash || email);
   try {
     const supplier = await prisma.$transaction(async (tx) => {
       await tx.user.update({
@@ -110,6 +120,8 @@ export async function PATCH(
           fullName: data.contactName,
           phone: data.phone,
           passwordHash,
+          isActive: data.isActive,
+          ...(shouldRevokeSessions ? { tokenVersion: { increment: 1 } } : {}),
         },
       });
 
@@ -136,6 +148,21 @@ export async function PATCH(
           },
         },
       });
+    });
+
+    await recordAudit({
+      actor: auth.user,
+      action: "SUPPLIER_UPDATE",
+      entity: "SupplierProfile",
+      entityId: id,
+      after: {
+        email,
+        companyName: data.companyName,
+        isApproved: data.isApproved,
+        isActive: data.isActive,
+        passwordChanged: Boolean(passwordHash),
+      },
+      request: req,
     });
 
     return NextResponse.json({ supplier });

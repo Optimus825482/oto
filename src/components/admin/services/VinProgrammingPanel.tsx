@@ -119,7 +119,12 @@ export function VinProgrammingPanel() {
       const res = await fetch("/api/admin/settings", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(settings),
+        body: JSON.stringify({
+          enableVinProgramming: settings.enableVinProgramming,
+          vinProgrammingFee: settings.vinProgrammingFee,
+          vinProgrammingDescription: settings.vinProgrammingDescription,
+          vinProgrammingAskInInquiry: settings.vinProgrammingAskInInquiry,
+        }),
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {

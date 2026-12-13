@@ -32,7 +32,7 @@ export async function GET(req: Request) {
 
   const profile = await prisma.supplierProfile.findUnique({
     where: { id: supplierId },
-    select: { isApproved: true },
+    select: { isApproved: true, specialtyBrands: true },
   });
   if (!profile || !profile.isApproved) {
     return NextResponse.json(
@@ -81,23 +81,33 @@ export async function GET(req: Request) {
     },
   });
 
-  // Explicitly project only non-PII RFQ fields to enforce closed-network isolation
-  const rfqs = inquiries.map((inq) => ({
-    id: inq.id,
-    code: inq.code,
-    partCode: inq.partCode ?? null,
-    vin: inq.vin ?? null,
-    decodedVehicleJson: inq.decodedVehicleJson ?? null,
-    category: inq.category,
-    brand: inq.brand ?? null,
-    // Müşteri notundaki telefon/e-posta benzeri kalıplar tedarikçiye gitmez.
-    note: maskContactInfo(inq.note),
-    status: inq.status,
-    broadcastedAt: inq.broadcastedAt ?? null,
-    createdAt: inq.createdAt,
-    photoUrls: inq.photoUrls,
-    myOffer: inq.offers?.[0] ?? null,
-  }));
+  const brandSet = new Set(
+    (profile.specialtyBrands ?? []).map((b) => b.trim().toLocaleLowerCase("tr-TR"))
+  );
+  const rfqs = inquiries
+    .map((inq) => ({
+      id: inq.id,
+      code: inq.code,
+      partCode: inq.partCode ?? null,
+      vin: inq.vin ?? null,
+      decodedVehicleJson: inq.decodedVehicleJson ?? null,
+      category: inq.category,
+      brand: inq.brand ?? null,
+      // Müşteri notundaki telefon/e-posta benzeri kalıplar tedarikçiye gitmez.
+      note: maskContactInfo(inq.note),
+      status: inq.status,
+      broadcastedAt: inq.broadcastedAt ?? null,
+      createdAt: inq.createdAt,
+      photoUrls: inq.photoUrls,
+      myOffer: inq.offers?.[0] ?? null,
+    }))
+    .sort((a, b) => {
+      if (brandSet.size === 0) return 0;
+      const aMatch = a.brand ? brandSet.has(a.brand.trim().toLocaleLowerCase("tr-TR")) : false;
+      const bMatch = b.brand ? brandSet.has(b.brand.trim().toLocaleLowerCase("tr-TR")) : false;
+      if (aMatch === bMatch) return 0;
+      return aMatch ? -1 : 1;
+    });
 
   return NextResponse.json({ rfqs });
 }

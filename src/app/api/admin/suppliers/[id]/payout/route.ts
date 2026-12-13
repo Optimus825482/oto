@@ -4,6 +4,14 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { moneyEquals, roundMoney } from "@/lib/money";
+import { recordAudit } from "@/lib/audit";
+import { notifyAsync } from "@/lib/adapters/notifications";
+
+function isValidTrIban(iban: string | null | undefined): boolean {
+  if (!iban) return false;
+  const clean = iban.replace(/\s+/g, "").toUpperCase();
+  return /^TR\d{24}$/.test(clean);
+}
 
 const payoutSchema = z.object({
   amount: z.coerce
@@ -64,18 +72,25 @@ export async function POST(
   if (!supplier) {
     return NextResponse.json({ error: "Tedarikçi bulunamadı." }, { status: 404 });
   }
-
-  const payAmount = roundMoney(parsed.data.amount ?? supplier.balance);
-  if (!Number.isFinite(payAmount) || payAmount <= 0) {
+  if (!isValidTrIban(supplier.iban)) {
     return NextResponse.json(
-      { error: "Ödeme tutarı 0'dan büyük olmalıdır." },
+      { error: "Tedarikçinin geçerli bir TR IBAN numarası tanımlı değil. Önce tedarikçi profilinden IBAN ekleyin." },
       { status: 400 }
     );
   }
 
-  const isFullPayout = moneyEquals(payAmount, supplier.balance);
+  const paidResult = await withTransaction(async (tx) => {
+    const fresh =
+      (await tx.supplierProfile.findUnique?.({
+        where: { id: supplier.id },
+        select: { balance: true },
+      })) ?? supplier;
+    const payAmount = roundMoney(parsed.data.amount ?? fresh.balance);
+    if (!Number.isFinite(payAmount) || payAmount <= 0) {
+      return { error: "Ödeme tutarı 0'dan büyük olmalıdır.", status: 400 as const };
+    }
+    const isFullPayout = moneyEquals(payAmount, fresh.balance);
 
-  const paid = await withTransaction(async (tx) => {
     // Bakiye yalnızca yeterliyse atomik olarak düşülür (yarış koşulu koruması).
     // Test mock'unda updateMany yoksa tek kayıt update'ine düşülür.
     const profileClient = tx.supplierProfile as unknown as {
@@ -98,7 +113,7 @@ export async function POST(
     }
 
     if (deductedCount === 0) {
-      return false;
+      return { error: "Yetersiz bakiye.", status: 409 as const };
     }
 
     await tx.supplierLedgerEntry.create({
@@ -123,15 +138,31 @@ export async function POST(
       });
     }
 
-    return true;
+    return { ok: true as const, payAmount, remainingBalance: roundMoney(fresh.balance - payAmount) };
   });
 
-  if (!paid) {
-    return NextResponse.json({ error: "Yetersiz bakiye." }, { status: 409 });
+  if ("error" in paidResult) {
+    return NextResponse.json({ error: paidResult.error }, { status: paidResult.status });
   }
 
+  await recordAudit({
+    actor: auth.user,
+    action: "SUPPLIER_PAYOUT",
+    entity: "SupplierProfile",
+    entityId: supplier.id,
+    after: { payAmount: paidResult.payAmount, iban: supplier.iban },
+    request: req,
+  });
+
+  notifyAsync({
+    channel: "PANEL",
+    recipient: supplier.id,
+    template: "SUPPLIER_PAYOUT_PAID",
+    message: `${paidResult.payAmount.toLocaleString("tr-TR")} ₺ tutarındaki hakediş ödemeniz hesabınıza aktarıldı.`,
+  });
+
   return NextResponse.json({
-    paidAmount: payAmount,
-    remainingBalance: roundMoney(supplier.balance - payAmount),
+    paidAmount: paidResult.payAmount,
+    remainingBalance: paidResult.remainingBalance,
   });
 }

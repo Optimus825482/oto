@@ -55,7 +55,7 @@
     {
       "name": "Siparişler & Kargo",
       "short_name": "Siparişler",
-      "url": "/tedarikci/siparisler",
+      "url": "/tedarikci/teklifler",
       "icons": [
         {
           "src": "/icons/icon-192x192.png",

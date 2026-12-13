@@ -293,6 +293,8 @@ describe("Admin Operations APIs", () => {
         orderNo: "SIP-202604",
         inquiryId: "inq-4",
         supplierId: "sup-2",
+        status: "SUPPLIER_SHIPPED",
+        paymentStatus: "ESCROW_HELD",
         purchasePrice: 6200,
         customerPrice: 8200,
         inquiry: {
@@ -337,7 +339,7 @@ describe("Admin Operations APIs", () => {
       expect(res.status).toBe(200);
       const data = await res.json();
       expect(data.orderStatus).toBe("TEST_PASSED");
-      expect(data.testRecord.certificateCode).toBe("CERT-OBP-202604");
+      expect(data.testRecord.certificateCode).toMatch(/^CERT-[0-9A-F]{18}$/);
       expect(data.autoLearnedPart).toBe(true);
 
       expect(mockPrisma.supplierLedgerEntry.create).toHaveBeenCalledWith({
@@ -391,6 +393,8 @@ describe("Admin Operations APIs", () => {
         orderNo: "SIP-202605",
         inquiryId: "inq-5",
         supplierId: "sup-2",
+        status: "SUPPLIER_SHIPPED",
+        paymentStatus: "ESCROW_HELD",
         purchasePrice: 6200,
         customerPrice: 8200,
         inquiry: {
@@ -451,6 +455,8 @@ describe("Admin Operations APIs", () => {
         orderNo: "SIP-202604",
         inquiryId: "inq-4",
         supplierId: "sup-2",
+        status: "SUPPLIER_SHIPPED",
+        paymentStatus: "ESCROW_HELD",
         purchasePrice: 6200,
         customerPrice: 8200,
         inquiry: {
@@ -517,6 +523,8 @@ describe("Admin Operations APIs", () => {
         id: "ord-1",
         orderNo: "SIP-202604",
         inquiryId: "inq-4",
+        status: "TEST_PASSED",
+        paymentStatus: "ESCROW_HELD",
         testLabRecord: { result: "FAIL" },
         inquiry: { customerPhone: "0535 820 11 65" },
       });
@@ -631,6 +639,7 @@ describe("Admin Operations APIs", () => {
       mockPrisma.supplierProfile.findUnique.mockResolvedValue({
         id: "sup-1",
         balance: 24600,
+        iban: "TR120006100519786457841326",
       });
       mockPrisma.supplierLedgerEntry.create.mockResolvedValue({ id: "led-pay" });
       mockPrisma.supplierLedgerEntry.updateMany.mockResolvedValue({ count: 2 });

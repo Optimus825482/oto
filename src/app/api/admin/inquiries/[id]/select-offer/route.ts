@@ -8,7 +8,8 @@ import { prisma } from "@/lib/db";
 import { roundMoney } from "@/lib/money";
 import { calculateCustomerPrice } from "@/lib/pricing";
 import { formatTRY } from "@/types/domain";
-import { paymentLinkExpiresAt } from "@/lib/checkout";
+import { paymentLinkExpiresAt, isPaymentLinkExpired, SHIPPING_COST } from "@/lib/checkout";
+import { recordAudit } from "@/lib/audit";
 import {
   buildCustomerQuoteSms,
   notifyAsync,
@@ -73,10 +74,13 @@ export async function POST(
     );
   }
 
+  const isExpiredOffer =
+    inquiry.status === "OFFER_SENT" && isPaymentLinkExpired(inquiry);
   if (
     inquiry.status &&
     inquiry.status !== "BROADCASTED" &&
-    inquiry.status !== "QUOTES_RECEIVED"
+    inquiry.status !== "QUOTES_RECEIVED" &&
+    !isExpiredOffer
   ) {
     return NextResponse.json(
       {
@@ -101,9 +105,39 @@ export async function POST(
     offer.purchasePrice,
     parsed.data.marginPercent
   );
+  if (roundMoney(pricing.customerPrice - offer.purchasePrice - SHIPPING_COST) < 0) {
+    return NextResponse.json(
+      {
+        error:
+          "Kargo maliyeti düşüldüğünde net kâr negatif oluyor. Lütfen marjı artırın.",
+      },
+      { status: 400 }
+    );
+  }
   const paymentToken = crypto.randomBytes(16).toString("hex");
+  const expiresAt = await paymentLinkExpiresAt();
 
   const updatedInquiry = await withTransaction(async (tx) => {
+    const inquiryClient = tx.inquiry as unknown as {
+      updateMany?: (args: unknown) => Promise<{ count: number }>;
+    };
+    if (typeof inquiryClient.updateMany === "function") {
+      const locked = await inquiryClient.updateMany({
+        where: { id, status: inquiry.status },
+        data: {
+          selectedOfferId: offer.id,
+          marginPercent: pricing.marginPercent,
+          customerOfferPrice: roundMoney(pricing.customerPrice),
+          paymentToken,
+          paymentExpiresAt: expiresAt,
+          status: "OFFER_SENT",
+        },
+      });
+      if (locked.count === 0) {
+        throw new Error("INQUIRY_RACE_CONFLICT");
+      }
+    }
+
     await tx.supplierOffer.update({
       where: { id: offer.id },
       data: { status: "ACCEPTED" },
@@ -124,11 +158,23 @@ export async function POST(
         marginPercent: pricing.marginPercent,
         customerOfferPrice: roundMoney(pricing.customerPrice),
         paymentToken,
-        paymentExpiresAt: await paymentLinkExpiresAt(),
+        paymentExpiresAt: expiresAt,
         status: "OFFER_SENT",
       },
     });
+  }).catch((err: unknown) => {
+    if (err instanceof Error && err.message === "INQUIRY_RACE_CONFLICT") {
+      return null;
+    }
+    throw err;
   });
+
+  if (!updatedInquiry) {
+    return NextResponse.json(
+      { error: "Bu talep için teklif seçimi başka bir operatör tarafından az önce yapıldı." },
+      { status: 409 }
+    );
+  }
 
   const baseUrl =
     process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
@@ -146,6 +192,28 @@ export async function POST(
     template: "CUSTOMER_QUOTE",
     message: smsPreview,
     relatedInquiryId: inquiry.id,
+  });
+
+  notifyAsync({
+    channel: "PANEL",
+    recipient: offer.supplierId,
+    template: "OFFER_ACCEPTED",
+    message: `${inquiry.code} numaralı talep için verdiğiniz ${formatTRY(offer.purchasePrice)} tutarlı teklif seçildi. Müşteri ödemesi bekleniyor.`,
+    relatedInquiryId: inquiry.id,
+  });
+
+  await recordAudit({
+    actor: auth.user,
+    action: "OFFER_SELECT",
+    entity: "Inquiry",
+    entityId: inquiry.id,
+    after: {
+      offerId: offer.id,
+      supplierId: offer.supplierId,
+      customerOfferPrice: pricing.customerPrice,
+      marginPercent: pricing.marginPercent,
+    },
+    request: req,
   });
 
   publishChange();

@@ -3,6 +3,8 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getGrowthToolSettings } from "@/lib/settings";
+import { encryptSecret, isUnchangedSecretInput, maskSecret } from "@/lib/crypto-secrets";
+import { recordAudit } from "@/lib/audit";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +39,13 @@ export async function GET() {
   }
 
   const tools = await getGrowthToolSettings();
-  return NextResponse.json({ tools });
+  return NextResponse.json({
+    tools: {
+      ...tools,
+      pagespeedApiKey: maskSecret(tools.pagespeedApiKey),
+      serpApiKey: maskSecret(tools.serpApiKey),
+    },
+  });
 }
 
 export async function PATCH(req: Request) {
@@ -64,11 +72,35 @@ export async function PATCH(req: Request) {
     );
   }
 
+  const updateData: Record<string, unknown> = {};
+  if (parsed.data.clarityProjectId !== undefined) {
+    updateData.clarityProjectId = parsed.data.clarityProjectId;
+  }
+  if (parsed.data.analyticsRetentionDays !== undefined) {
+    updateData.analyticsRetentionDays = parsed.data.analyticsRetentionDays;
+  }
+  if (
+    parsed.data.pagespeedApiKey !== undefined &&
+    !isUnchangedSecretInput(parsed.data.pagespeedApiKey)
+  ) {
+    updateData.pagespeedApiKey = parsed.data.pagespeedApiKey
+      ? encryptSecret(parsed.data.pagespeedApiKey)
+      : "";
+  }
+  if (
+    parsed.data.serpApiKey !== undefined &&
+    !isUnchangedSecretInput(parsed.data.serpApiKey)
+  ) {
+    updateData.serpApiKey = parsed.data.serpApiKey
+      ? encryptSecret(parsed.data.serpApiKey)
+      : "";
+  }
+
   try {
     await prisma.systemSetting.upsert({
       where: { id: "default" },
-      create: { id: "default", ...parsed.data },
-      update: parsed.data,
+      create: { id: "default", ...updateData },
+      update: updateData,
     });
   } catch {
     return NextResponse.json(
@@ -77,6 +109,26 @@ export async function PATCH(req: Request) {
     );
   }
 
+  await recordAudit({
+    actor: auth.user,
+    action: "GROWTH_TOOLS_UPDATE",
+    entity: "SystemSetting",
+    entityId: "default",
+    after: {
+      clarityProjectId: updateData.clarityProjectId,
+      analyticsRetentionDays: updateData.analyticsRetentionDays,
+      pagespeedKeyUpdated: updateData.pagespeedApiKey !== undefined,
+      serpKeyUpdated: updateData.serpApiKey !== undefined,
+    },
+    request: req,
+  });
+
   const tools = await getGrowthToolSettings();
-  return NextResponse.json({ tools });
+  return NextResponse.json({
+    tools: {
+      ...tools,
+      pagespeedApiKey: maskSecret(tools.pagespeedApiKey),
+      serpApiKey: maskSecret(tools.serpApiKey),
+    },
+  });
 }

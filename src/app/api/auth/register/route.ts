@@ -51,6 +51,21 @@ export async function POST(req: Request) {
   }
   await registerRateLimitHit(ipKey, IP_LIMIT);
 
+  // Doğrulama kaydı tek kullanımlıktır: kullanıcı varlığı sorgulanmadan önce tüketilir.
+  const consumed = await prisma.phoneVerification.deleteMany({
+    where: {
+      id: data.verificationId,
+      phone,
+      verifiedAt: { gt: new Date(Date.now() - OTP_VERIFIED_WINDOW_MS) },
+    },
+  });
+  if (consumed.count === 0) {
+    return NextResponse.json(
+      { error: "Telefon doğrulaması geçersiz veya süresi dolmuş. Lütfen tekrar doğrulayın." },
+      { status: 400 }
+    );
+  }
+
   const email = data.email.toLowerCase();
   const key = normalizePhoneKey(phone);
   const emailTaken = await prisma.user.findUnique({ where: { email }, select: { id: true } });
@@ -63,21 +78,6 @@ export async function POST(req: Request) {
     return NextResponse.json(
       { error: "Bu e-posta veya telefon ile zaten bir hesap var. Giriş yapmayı deneyin." },
       { status: 409 }
-    );
-  }
-
-  // Doğrulama kaydı tek kullanımlıktır: atomik olarak tüketilir.
-  const consumed = await prisma.phoneVerification.deleteMany({
-    where: {
-      id: data.verificationId,
-      phone,
-      verifiedAt: { gt: new Date(Date.now() - OTP_VERIFIED_WINDOW_MS) },
-    },
-  });
-  if (consumed.count === 0) {
-    return NextResponse.json(
-      { error: "Telefon doğrulaması geçersiz veya süresi dolmuş. Lütfen tekrar doğrulayın." },
-      { status: 400 }
     );
   }
 

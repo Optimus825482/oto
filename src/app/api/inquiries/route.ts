@@ -85,6 +85,22 @@ export async function POST(req: Request) {
   const partCode = data.partCode || undefined;
   const rawVin = data.vin || undefined;
 
+  const ipKey = `inquiry-ip:${getTrustedClientIp(req)}`;
+  const phoneRateKey = `inquiry-phone:${data.customerPhone.replace(/\D/g, "").slice(-10)}`;
+  const IP_CREATE_LIMIT = { max: 10, windowMs: 15 * 60 * 1000 };
+  const PHONE_CREATE_LIMIT = { max: 5, windowMs: 30 * 60 * 1000 };
+  if (
+    (await isRateLimited(ipKey, IP_CREATE_LIMIT)) ||
+    (await isRateLimited(phoneRateKey, PHONE_CREATE_LIMIT))
+  ) {
+    return NextResponse.json(
+      { error: "Çok fazla talep oluşturuldu. Lütfen bir süre sonra tekrar deneyin." },
+      { status: 429 }
+    );
+  }
+  await registerRateLimitHit(ipKey, IP_CREATE_LIMIT);
+  await registerRateLimitHit(phoneRateKey, PHONE_CREATE_LIMIT);
+
   if (!partCode && !rawVin) {
     return NextResponse.json(
       {

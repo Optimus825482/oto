@@ -1,8 +1,57 @@
+import dns from "node:dns/promises";
+import net from "node:net";
 import { NextResponse } from "next/server";
 import { Prisma } from "@prisma/client";
 import { requireRole } from "@/lib/auth";
 import { prisma } from "@/lib/db";
 import { getGrowthToolSettings } from "@/lib/settings";
+
+function isPrivateOrLocalIp(ip: string): boolean {
+  if (net.isIPv4(ip)) {
+    const parts = ip.split(".").map(Number);
+    if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+    const [a, b] = parts;
+    if (a === 0 || a === 10 || a === 127) return true;
+    if (a === 169 && b === 254) return true;
+    if (a === 172 && b >= 16 && b <= 31) return true;
+    if (a === 192 && b === 168) return true;
+    if (a === 100 && b >= 64 && b <= 127) return true;
+    return false;
+  }
+  if (net.isIPv6(ip)) {
+    const norm = ip.toLowerCase();
+    if (norm === "::1" || norm === "::") return true;
+    if (norm.startsWith("fc") || norm.startsWith("fd")) return true;
+    if (norm.startsWith("fe80:")) return true;
+    if (norm.startsWith("::ffff:")) {
+      return isPrivateOrLocalIp(norm.slice(7));
+    }
+    return false;
+  }
+  return true;
+}
+
+async function assertSafeExternalUrl(rawUrl: string): Promise<URL> {
+  const url = new URL(rawUrl);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("Yalnızca http veya https adresleri denetlenebilir.");
+  }
+  const hostname = url.hostname.toLowerCase();
+  if (hostname === "localhost" || hostname.endsWith(".local")) {
+    throw new Error("Yerel ağ adreslerine istek yapılamaz.");
+  }
+  if (net.isIP(hostname)) {
+    if (isPrivateOrLocalIp(hostname)) {
+      throw new Error("Özel/yerel IP adreslerine istek yapılamaz.");
+    }
+    return url;
+  }
+  const records = await dns.lookup(hostname, { all: true });
+  if (records.length === 0 || records.some((r) => isPrivateOrLocalIp(r.address))) {
+    throw new Error("Rakip domain adresi güvenli olmayan bir IP'ye çözümleniyor.");
+  }
+  return url;
+}
 
 export const dynamic = "force-dynamic";
 
@@ -189,11 +238,22 @@ export async function POST(
     return NextResponse.json({ error: "Rakip bulunamadı." }, { status: 404 });
   }
 
+  let targetUrl: URL;
+  try {
+    targetUrl = await assertSafeExternalUrl(competitor.domain);
+  } catch (err) {
+    return NextResponse.json(
+      { error: err instanceof Error ? err.message : "Geçersiz veya güvensiz rakip adresi." },
+      { status: 400 }
+    );
+  }
+
   let html: string;
   let status: number;
   try {
-    const res = await fetch(competitor.domain, {
+    const res = await fetch(targetUrl.toString(), {
       headers: { "user-agent": "OtoBeyinSEO/1.0" },
+      redirect: "manual",
       signal: AbortSignal.timeout(10000),
     });
     status = res.status;

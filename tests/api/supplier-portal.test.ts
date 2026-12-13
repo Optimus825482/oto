@@ -291,7 +291,6 @@ describe("Supplier Portal APIs", () => {
           purchasePrice: 7500,
           shippingDays: 1,
           conditionNote: "Orijinal sökme garantili",
-          photoUrl: null,
         },
       });
 

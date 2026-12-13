@@ -37,7 +37,16 @@ const MAX_BATCH = 10;
 const MAX_LABEL = 60;
 const PAGE_VIEW_DEDUPE_MS = 1000;
 const PRODUCT_CLICK_DEDUPE_MS = 1500;
-const SKIP_PREFIXES = ["/admin", "/api"];
+const SKIP_PREFIXES = [
+  "/admin",
+  "/api",
+  "/teklif",
+  "/takip",
+  "/sertifika",
+  "/hesabim",
+  "/tedarikci",
+  "/odeme",
+];
 
 // HMR ve StrictMode yeniden bağlanmalarında kuyruğun tek kalması için modül seviyesinde.
 let queue: TrackEvent[] = [];

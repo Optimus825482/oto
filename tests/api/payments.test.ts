@@ -381,7 +381,9 @@ describe("admin refund", () => {
     );
     mockPrisma.paymentRefund.create.mockResolvedValue({ id: "rf-1" });
     mockPrisma.paymentRefund.update.mockResolvedValue({});
-    mockPrisma.supplierLedgerEntry.findFirst.mockResolvedValue(null);
+    mockPrisma.supplierLedgerEntry.findFirst
+      .mockResolvedValueOnce({ id: "led-1", amount: 500 })
+      .mockResolvedValueOnce(null);
   });
 
   it("calls iyzico refund API and closes the order on full refund", async () => {

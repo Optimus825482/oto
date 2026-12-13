@@ -175,6 +175,13 @@ export default function SuppliersAndCatalogPage() {
   }
 
   async function handlePayout(supplier: AdminSupplierRow) {
+    if (
+      !window.confirm(
+        `${supplier.companyName} firmasına ${formatTRY(supplier.balance)} hakediş ödemesi yapılacak. Onaylıyor musunuz?`
+      )
+    ) {
+      return;
+    }
     setSupplierBusyId(supplier.id);
     setSupplierFeedback(null);
     try {

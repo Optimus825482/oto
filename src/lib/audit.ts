@@ -1,5 +1,6 @@
 import type { Prisma } from "@prisma/client";
 import { prisma } from "./db";
+import { getTrustedClientIp } from "./client-ip";
 
 /**
  * Denetim kaydı (audit log) yardımcıları.
@@ -50,11 +51,8 @@ export function isSensitiveKey(key: string): boolean {
 
 export function getClientIp(req: Request | null | undefined): string | null {
   if (!req) return null;
-  const forwarded = req.headers.get("x-forwarded-for");
-  const first = forwarded?.split(",")[0]?.trim();
-  if (first) return first.slice(0, 100);
-  const real = req.headers.get("x-real-ip")?.trim();
-  return real ? real.slice(0, 100) : null;
+  const ip = getTrustedClientIp(req);
+  return ip === "local" ? null : ip;
 }
 
 function sanitizeValue(value: unknown, depth: number): unknown {

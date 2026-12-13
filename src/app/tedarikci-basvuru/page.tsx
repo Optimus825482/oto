@@ -414,10 +414,21 @@ export default function SupplierApplicationPage() {
                   />
                 </div>
 
+                <p className="text-xs text-slate-600 leading-relaxed">
+                  Başvurunuzu göndererek{" "}
+                  <Link
+                    href="/kvkk"
+                    className="font-semibold text-navy-900 underline underline-offset-2 hover:text-orange-600"
+                  >
+                    KVKK Aydınlatma Metni
+                  </Link>
+                  &rsquo;ni okuduğunuzu kabul etmiş olursunuz.
+                </p>
+
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-colors flex items-center justify-center gap-2 cursor-pointer"
+                  className="w-full py-4 px-6 rounded-xl bg-orange-500 hover:bg-orange-600 disabled:opacity-60 text-white font-extrabold text-sm sm:text-base shadow-md transition-[background-color,transform] duration-150 active:scale-[0.97] flex items-center justify-center gap-2 cursor-pointer"
                 >
                   {submitting ? (
                     <>

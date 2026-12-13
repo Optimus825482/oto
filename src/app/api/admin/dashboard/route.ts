@@ -55,13 +55,19 @@ async function loadKpis(): Promise<DashboardKpis> {
     prisma.order.count({ where: { status: "IN_TEST_LAB" } }),
     prisma.testLabRecord.count({ where: { result: "PASS" } }),
     prisma.order.aggregate({
+      where: {
+        paymentStatus: { in: ["ESCROW_HELD", "RELEASED"] },
+        status: { not: "CANCELLED" },
+      },
       _sum: {
         customerPrice: true,
         netProfit: true,
+        refundedAmount: true,
       },
     }),
   ]);
 
+  const refundedTotal = revenueAgg._sum.refundedAmount ?? 0;
   const data: DashboardKpis = {
     totalInquiries,
     newInquiries,
@@ -69,8 +75,8 @@ async function loadKpis(): Promise<DashboardKpis> {
     activeOrders,
     inTestLab,
     passedTests,
-    totalRevenue: revenueAgg._sum.customerPrice ?? 0,
-    totalNetProfit: revenueAgg._sum.netProfit ?? 0,
+    totalRevenue: Math.max(0, (revenueAgg._sum.customerPrice ?? 0) - refundedTotal),
+    totalNetProfit: (revenueAgg._sum.netProfit ?? 0) - refundedTotal,
   };
 
   kpiCache = { data, expiresAt: Date.now() + KPI_TTL_MS };

@@ -27,11 +27,11 @@ describe("audit helpers", () => {
     expect(out.apiKey).toBe(REDACTED);
   });
 
-  it("getClientIp x-forwarded-for'un ilk adresini alır", () => {
+  it("getClientIp güvenilir proxy IP'sini alır (x-real-ip öncelikli, yoksa son hop)", () => {
     const req = new Request("http://x", {
       headers: { "x-forwarded-for": "1.2.3.4, 5.6.7.8" },
     });
-    expect(getClientIp(req)).toBe("1.2.3.4");
+    expect(getClientIp(req)).toBe("5.6.7.8");
     expect(getClientIp(new Request("http://x", { headers: { "x-real-ip": "9.9.9.9" } }))).toBe("9.9.9.9");
     expect(getClientIp(null)).toBeNull();
   });

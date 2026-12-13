@@ -1,6 +1,6 @@
 import type { NotificationChannel } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { sendSms } from "@/lib/adapters/sms";
+import { normalizeTrPhone, sendSms } from "@/lib/adapters/sms";
 import { getIntegrationSettings, isWhatsAppReady } from "@/lib/settings";
 
 export interface SendNotificationInput {
@@ -55,6 +55,9 @@ async function sendWhatsApp(
     return { status: "SANDBOX", error: WHATSAPP_SANDBOX_REASON };
   }
 
+  const normalizedPhone = normalizeTrPhone(input.recipient);
+  const to = normalizedPhone ? `90${normalizedPhone}` : input.recipient;
+
   try {
     const res = await fetch(settings.whatsappApiUrl, {
       method: "POST",
@@ -63,7 +66,7 @@ async function sendWhatsApp(
         Authorization: `Bearer ${settings.whatsappApiToken}`,
       },
       body: JSON.stringify({
-        to: input.recipient,
+        to,
         message: input.message,
         template: input.template,
       }),

@@ -109,7 +109,9 @@ export function createNilveraProvider(opts: NilveraOptions): EInvoiceProvider {
     name: "nilvera",
     isSandbox: false,
     async issue(draft): Promise<EInvoiceProviderResult> {
-      const uuid = deterministicUuid(draft.invoiceNo);
+      const uuid = deterministicUuid(
+        draft.orderId ? `${draft.orderId}:${draft.invoiceNo}` : draft.invoiceNo
+      );
       const alias =
         draft.profile === "EFATURA" && draft.buyer.taxNumber ? await lookupAlias(draft.buyer.taxNumber) : null;
       const isEfatura = Boolean(alias);
